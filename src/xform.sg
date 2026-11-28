@@ -83,7 +83,7 @@ void colorChangeTransformer(ref Colormap gfcm, read List<ColorTransform> list, n
 }
 
 void pipeColorTransformer(ref Gt g, nint gfcm, read string command) {
-    var tmp = File.createTemp()
+    var tmp = File.createTempPath()
     if tmp is Error(cause) {
         error(ref g, 1, "can%,t create temporary file: %s", read List<string> { ioErrorText(cause) })
         return

@@ -1247,7 +1247,7 @@ void writeStream(ref Gt g, read string? outputName, nint gfs) {
         return
     }
     // As C, the file is opened before the GIF is written, and nothing is done when it cannot be.
-    match File.createText(read outputName) {
+    match File.create(read outputName) {
         Ok(opened) => {
             var file = opened
             var failed = gifFullWriteFile(ref g, gfs, read info, ref file)
