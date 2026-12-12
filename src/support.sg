@@ -37,7 +37,7 @@ void verror(ref Gt g, read string? landmark0, int needFile, int seriousness, rea
         x.add(0x20)
     }
     var buf = List<byte>()
-    clpBuild(read g.clp, ref buf, fmt, args)
+    clpBuild(g.clp, ref buf, fmt, args)
     // C builds the message in BUFSIZ bytes
     while buf.length() > messageBufSize() - 1 {
         _ = buf.removeLast()
@@ -45,7 +45,7 @@ void verror(ref Gt g, read string? landmark0, int needFile, int seriousness, rea
     if buf.length() + 1 < messageBufSize() && (buf.length() == 0 || buf[buf.length() - 1] != 0x0A) {
         buf.add(0x0A)
     }
-    x.addAll(read buf)
+    x.addAll(buf)
     while x.length() > messageBufSize() {
         _ = x.removeLast()
     }
@@ -55,7 +55,7 @@ void verror(ref Gt g, read string? landmark0, int needFile, int seriousness, rea
         g.msgs.errorCount += 1
     }
     verboseEndline(ref g)
-    writeError(read x)
+    writeError(x)
 }
 
 void writeError(read byte[] bytes) {
@@ -100,15 +100,15 @@ void clpErrorHandler(ref Gt g, read byte[] message) {
 }
 
 void shortUsage(ref Gt g) {
-    var q0 = clpQuoteChar(read g.clp, false)
-    var q1 = clpQuoteChar(read g.clp, true)
+    var q0 = clpQuoteChar(g.clp, false)
+    var q1 = clpQuoteChar(g.clp, true)
     var s = $"Usage: {ProgramName} [OPTION | FILE | FRAME]...\nTry {q0}{ProgramName} --help{q1} for more information.\n".toString()
     writeError(s.asBytes())
 }
 
 void usage(ref Gt g) {
-    var q0 = clpQuoteChar(read g.clp, false)
-    var q1 = clpQuoteChar(read g.clp, true)
+    var q0 = clpQuoteChar(g.clp, false)
+    var q1 = clpQuoteChar(g.clp, true)
     var s = string.withCapacity(6000)
     s.write("Gifsicle manipulates GIF images. Its most common uses include combining\n")
     s.write("single images into animations, adding transparency, optimizing animations for\n")
@@ -215,12 +215,12 @@ void verboseOpen(ref Gt g, int open, read string name) {
     s.add((byte)open)
     s.addAll(name.asBytes())
     g.msgs.verbosePos += 1 + (int)l
-    _ = Stderr.writeBytes(read s)
+    _ = Stderr.writeBytes(s)
 }
 
 void verboseClose(ref Gt g, int close) {
     var s = List<byte> { (byte)close }
-    _ = Stderr.writeBytes(read s)
+    _ = Stderr.writeBytes(s)
     g.msgs.verbosePos += 1
 }
 
@@ -293,7 +293,7 @@ void colormapInfo(ref List<byte> out, read Colormap gfcm, read string prefix) {
                 putText(ref out, "    ")
             }
             var c = gfcm.col[(nint)which]
-            putText(ref out, read $" {which,3}: #{c.red:X2}{c.green:X2}{c.blue:X2}".toString())
+            putText(ref out, $" {which,3}: #{c.red:X2}{c.green:X2}{c.blue:X2}".toString())
             i += 1
             which += nrows
         }
@@ -303,21 +303,21 @@ void colormapInfo(ref List<byte> out, read Colormap gfcm, read string prefix) {
 
 void commentInfo(ref List<byte> out, read Extension gfex, read string prefix) {
     putText(ref out, prefix)
-    safePuts(ref out, read gfex.data)
+    safePuts(ref out, gfex.data)
     out.add(0x0A)
 }
 
 void extensionInfo(ref List<byte> out, read Extension gfex, read string prefix, read string hexprefix) {
-    putText(ref out, read $"{prefix}extension ".toString())
+    putText(ref out, $"{prefix}extension ".toString())
     if gfex.kind == GifExApp {
         putText(ref out, "app '")
-        safePuts(ref out, read gfex.appname)
+        safePuts(ref out, gfex.appname)
         putText(ref out, "'")
     } else {
         if gfex.kind >= 32 && gfex.kind < 127 {
-            putText(ref out, read $"'{(char)gfex.kind}' (0x{gfex.kind:X2})".toString())
+            putText(ref out, $"'{(char)gfex.kind}' (0x{gfex.kind:X2})".toString())
         } else {
-            putText(ref out, read $"0x{gfex.kind:X2}".toString())
+            putText(ref out, $"0x{gfex.kind:X2}".toString())
         }
     }
     if gfex.packetized {
@@ -332,13 +332,13 @@ void extensionInfo(ref List<byte> out, read Extension gfex, read string prefix, 
         if row > len {
             row = len
         }
-        putText(ref out, read $"{hexprefix}{(uint)pos:x8}: ".toString())
+        putText(ref out, $"{hexprefix}{(uint)pos:x8}: ".toString())
         nint i = 0
         while i < row {
             if i + 1 >= row {
-                putText(ref out, read $"{gfex.data[pos + i]:x2}   ".toString())
+                putText(ref out, $"{gfex.data[pos + i]:x2}   ".toString())
             } else {
-                putText(ref out, read $"{gfex.data[pos + i]:x2}{gfex.data[pos + i + 1]:x2} ".toString())
+                putText(ref out, $"{gfex.data[pos + i]:x2}{gfex.data[pos + i + 1]:x2} ".toString())
             }
             i += 2
         }
@@ -370,27 +370,27 @@ void streamInfo(ref Gt g, ref List<byte> out, nint gfs, read string? filename, i
     if filename is not null {
         name = filename.clone()
     }
-    int n = gifImageCount(read g, gfs)
+    int n = gifImageCount(g, gfs)
     string plural = "s"
     if n == 1 {
         plural = ""
     }
     out.addAll("* ".asBytes())
     out.addAll(name.asBytes())
-    putText(ref out, read $" {n} image{plural}\n".toString())
-    putText(ref out, read $"  logical screen {g.streams[gfs].screenWidth}x{g.streams[gfs].screenHeight}\n".toString())
+    putText(ref out, $" {n} image{plural}\n".toString())
+    putText(ref out, $"  logical screen {g.streams[gfs].screenWidth}x{g.streams[gfs].screenHeight}\n".toString())
     nint global = g.streams[gfs].global
     if global != None {
-        putText(ref out, read $"  global color table [{g.colormaps[global].ncol}]\n".toString())
+        putText(ref out, $"  global color table [{g.colormaps[global].ncol}]\n".toString())
         if (flags & InfoColormaps) != 0 {
-            colormapInfo(ref out, read g.colormaps[global], "  |")
+            colormapInfo(ref out, g.colormaps[global], "  |")
         }
-        putText(ref out, read $"  background {g.streams[gfs].background}\n".toString())
+        putText(ref out, $"  background {g.streams[gfs].background}\n".toString())
     }
     if g.streams[gfs].loopcount == 0 {
         putText(ref out, "  loop forever\n")
     } else if g.streams[gfs].loopcount > 0 {
-        putText(ref out, read $"  loop count {(uint)g.streams[gfs].loopcount}\n".toString())
+        putText(ref out, $"  loop count {(uint)g.streams[gfs].loopcount}\n".toString())
     }
     int k = 0
     for gfex in read g.streams[gfs].endExtensions {
@@ -403,7 +403,7 @@ void streamInfo(ref Gt g, ref List<byte> out, nint gfs, read string? filename, i
         }
     }
     if k != 0 {
-        putText(ref out, read $"  end extensions {k}\n".toString())
+        putText(ref out, $"  end extensions {k}\n".toString())
     }
 }
 
@@ -421,28 +421,28 @@ void imageInfo(ref Gt g, ref List<byte> out, nint gfs, nint gfi, int flags) {
     if gfs == None || gfi == None {
         return
     }
-    int num = gifImageNumber(read g, gfs, gfi)
+    int num = gifImageNumber(g, gfs, gfi)
     verboseEndline(ref g)
-    putText(ref out, read $"  + image #{num} ".toString())
-    var name = gifImageName(read g, gfi)
+    putText(ref out, $"  + image #{num} ".toString())
+    var name = gifImageName(g, gfi)
     if name is not null {
         out.add(0x23)
-        out.addAll(cString(read name))
+        out.addAll(cString(name))
         out.add(0x20)
     }
-    putText(ref out, read $"{g.images[gfi].width}x{g.images[gfi].height}".toString())
+    putText(ref out, $"{g.images[gfi].width}x{g.images[gfi].height}".toString())
     if g.images[gfi].left != 0 || g.images[gfi].top != 0 {
-        putText(ref out, read $" at {g.images[gfi].left},{g.images[gfi].top}".toString())
+        putText(ref out, $" at {g.images[gfi].left},{g.images[gfi].top}".toString())
     }
     if g.images[gfi].interlace != 0 {
         putText(ref out, " interlaced")
     }
     if g.images[gfi].transparent >= 0 {
-        putText(ref out, read $" transparent {g.images[gfi].transparent}".toString())
+        putText(ref out, $" transparent {g.images[gfi].transparent}".toString())
     }
     putText(ref out, "\n")
     if (flags & InfoSizes) != 0 && g.images[gfi].hasCompressed {
-        putText(ref out, read $"    compressed size {g.images[gfi].compressed.length()}\n".toString())
+        putText(ref out, $"    compressed size {g.images[gfi].compressed.length()}\n".toString())
     }
     int nex = 0
     for gfex in read g.images[gfi].extensions {
@@ -457,13 +457,13 @@ void imageInfo(ref Gt g, ref List<byte> out, nint gfs, nint gfi, int flags) {
         }
     }
     if nex != 0 {
-        putText(ref out, read $"    extensions {nex}\n".toString())
+        putText(ref out, $"    extensions {nex}\n".toString())
     }
     nint local = g.images[gfi].local
     if local != None {
-        putText(ref out, read $"    local color table [{g.colormaps[local].ncol}]\n".toString())
+        putText(ref out, $"    local color table [{g.colormaps[local].ncol}]\n".toString())
         if (flags & InfoColormaps) != 0 {
-            colormapInfo(ref out, read g.colormaps[local], "    |")
+            colormapInfo(ref out, g.colormaps[local], "    |")
         }
     }
     int disposal = (int)g.images[gfi].disposal
@@ -471,10 +471,10 @@ void imageInfo(ref Gt g, ref List<byte> out, nint gfs, nint gfi, int flags) {
     if disposal != 0 || delay != 0 {
         putText(ref out, "   ")
         if disposal != 0 {
-            putText(ref out, read $" disposal {disposalName(disposal)}".toString())
+            putText(ref out, $" disposal {disposalName(disposal)}".toString())
         }
         if delay != 0 {
-            putText(ref out, read $" delay {delay / 100}.{delay % 100:D2}s".toString())
+            putText(ref out, $" delay {delay / 100}.{delay % 100:D2}s".toString())
         }
         putText(ref out, "\n")
     }
@@ -486,7 +486,7 @@ string explodeFilename(read string filename, int number, read List<byte>? name, 
     s.addAll(filename.asBytes())
     s.add(0x2E)
     if name is not null {
-        s.addAll(cString(read name))
+        s.addAll(cString(name))
     } else if maxNimages <= 1000 {
         s.addAll($"{number:D3}".toString().asBytes())
     } else {
@@ -502,7 +502,7 @@ string explodeFilename(read string filename, int number, read List<byte>? name, 
         }
         s.addAll(zeroPadded(number, digits).asBytes())
     }
-    return stringOf(read s)
+    return stringOf(s)
 }
 
 // printf's "%0*d".
@@ -525,7 +525,7 @@ string zeroPadded(int number, int digits) {
     for _ in 0..pad {
         out.write('0')
     }
-    out.write(read body)
+    out.write(body)
     return out
 }
 
@@ -556,12 +556,12 @@ int parseFrameSpec(ref Gt g, read byte[] arg, int complain) {
     }
     if byteAt(arg, 0) != 0x23 {
         if complain != 0 {
-            clpOptionError(ref g, "frame specifications must start with #", read List<string>())
+            clpOptionError(ref g, "frame specifications must start with #", List<string>())
         }
         return 0
     }
     nint c = 1
-    int count = gifImageCount(read g, g.input)
+    int count = gifImageCount(g, g.input)
     // Get a number range (#x, #x-y, or #x-). First, read x.
     if isDigitByte(byteAt(arg, c)) {
         int f = strtolFrame(arg, ref c)
@@ -586,11 +586,11 @@ int parseFrameSpec(ref Gt g, read byte[] arg, int complain) {
     // It really was a number range only if c is now at the end of the argument.
     if byteAt(arg, c) != 0 {
         var name = arg[1..]
-        var gfi = gifGetNamedImage(read g, g.input, name)
+        var gfi = gifGetNamedImage(g, g.input, name)
         if gfi != None {
             g.clp.val.fs.hasName = true
             g.clp.val.fsName = stringOf(name)
-            int n = gifImageNumber(read g, g.input, gfi)
+            int n = gifImageNumber(g, g.input, gfi)
             g.clp.val.fs.frame1 = n
             g.clp.val.fs.frame2 = n
             return 1
@@ -598,7 +598,7 @@ int parseFrameSpec(ref Gt g, read byte[] arg, int complain) {
         if complain < 0 {
             return -97
         } else if complain != 0 {
-            clpOptionError(ref g, "no frame named %<#%s%>", read List<string> { stringOf(name) })
+            clpOptionError(ref g, "no frame named %<#%s%>", List<string> { stringOf(name) })
         }
         return 0
     }
@@ -607,7 +607,7 @@ int parseFrameSpec(ref Gt g, read byte[] arg, int complain) {
         return 1
     }
     if complain != 0 {
-        clpOptionError(ref g, "frame %<#%s%> out of range, image has %d frames", read List<string> { stringOf(arg[1..]), $"{count}".toString() })
+        clpOptionError(ref g, "frame %<#%s%> out of range, image has %d frames", List<string> { stringOf(arg[1..]), $"{count}".toString() })
     }
     return 0
 }
@@ -646,7 +646,7 @@ int parseDimensions(ref Gt g, read byte[] arg, bool complain) {
         }
     }
     if complain {
-        clpOptionError(ref g, "invalid dimensions %<%s%> (want WxH)", read List<string> { stringOf(arg) })
+        clpOptionError(ref g, "invalid dimensions %<%s%> (want WxH)", List<string> { stringOf(arg) })
     }
     return 0
 }
@@ -662,7 +662,7 @@ int parsePosition(ref Gt g, read byte[] arg, bool complain) {
         }
     }
     if complain {
-        clpOptionError(ref g, "invalid position %<%s%> (want 'X,Y')", read List<string> { stringOf(arg) })
+        clpOptionError(ref g, "invalid position %<%s%> (want 'X,Y')", List<string> { stringOf(arg) })
     }
     return 0
 }
@@ -708,7 +708,7 @@ int parseScaleFactor(ref Gt g, read byte[] arg, bool complain) {
         return 1
     }
     if complain {
-        clpOptionError(ref g, "invalid scale factor %<%s%> (want XxY)", read List<string> { stringOf(arg) })
+        clpOptionError(ref g, "invalid scale factor %<%s%> (want XxY)", List<string> { stringOf(arg) })
     }
     return 0
 }
@@ -756,7 +756,7 @@ int parseRectangle(ref Gt g, read byte[] arg, bool complain) {
         }
     }
     if complain {
-        clpOptionError(ref g, "invalid rectangle %<%s%> (want X1,Y1-X2,Y2 or X1,Y1+WxH", read List<string> { stringOf(arg) })
+        clpOptionError(ref g, "invalid rectangle %<%s%> (want X1,Y1-X2,Y2 or X1,Y1+WxH", List<string> { stringOf(arg) })
     }
     return 0
 }
@@ -806,7 +806,7 @@ int parseColor(ref Gt g, read byte[] arg, bool complain, nint which) {
         }
         if len == 0 || len % 3 != 0 || !allHex {
             if complain {
-                clpOptionError(ref g, "invalid color %<%s%> (want #RGB or #RRGGBB)", read List<string> { stringOf(arg) })
+                clpOptionError(ref g, "invalid color %<%s%> (want #RGB or #RRGGBB)", List<string> { stringOf(arg) })
             }
             return 0
         }
@@ -853,7 +853,7 @@ int parseColor(ref Gt g, read byte[] arg, bool complain, nint which) {
         return 1
     }
     if complain {
-        clpOptionError(ref g, "invalid color %<%s%>", read List<string> { stringOf(arg) })
+        clpOptionError(ref g, "invalid color %<%s%>", List<string> { stringOf(arg) })
     }
     return 0
 }
@@ -871,7 +871,7 @@ int parseTwoColors(ref Gt g, read byte[] arg, bool complain) {
     var next = clpShift(ref g.clp, false)
     if next is null {
         if complain {
-            clpOptionError(ref g, "%<%O%> takes two color arguments", read List<string>())
+            clpOptionError(ref g, "%<%O%> takes two color arguments", List<string>())
         }
         return 0
     }
@@ -903,7 +903,7 @@ nint readTextColormap(ref Gt g, read byte[] data, read string name) {
             buf.add(0x0A)
         }
         // what fgets gives is a C string: it stops at a zero byte
-        var line = cString(read buf)
+        var line = cString(buf)
         at = end
         if hasNewline {
             at += 1
@@ -963,7 +963,7 @@ nint readTextColormap(ref Gt g, read byte[] data, read string name) {
                 blue = 255
             }
             if ncol >= 256 {
-                lerror(ref g, name, "maximum 256 colors allowed in colormap", read List<string>())
+                lerror(ref g, name, "maximum 256 colors allowed in colormap", List<string>())
                 break
             }
             g.colormaps[cm].col[(nint)ncol] = color(red, green, blue)
@@ -971,7 +971,7 @@ nint readTextColormap(ref Gt g, read byte[] data, read string name) {
         }
     }
     if ncol == 0 {
-        lerror(ref g, name, "file not in colormap format", read List<string>())
+        lerror(ref g, name, "file not in colormap format", List<string>())
         gifDeleteColormap(ref g, cm)
         return None
     }
@@ -1027,34 +1027,34 @@ nint readColormapFile(ref Gt g, read string? name0) {
     string shown = "<stdin>"
     if name is not null {
         shown = name.clone()
-        match readFileBytes(read name) {
+        match readFileBytes(name) {
             Ok(d) => data = d
             Error(cause) => {
-                lerror(ref g, read name, "%s", read List<string> { ioErrorText(cause) })
+                lerror(ref g, name, "%s", List<string> { ioErrorText(cause) })
                 return None
             }
         }
     } else {
         data = readStdinRest(ref g)
     }
-    return readColormapData(ref g, read shown, read data)
+    return readColormapData(ref g, shown, data)
 }
 
 nint readColormapData(ref Gt g, read string shown, read List<byte> data) {
     if g.msgs.verbosing {
-        verboseOpen(ref g, 0x3C, read shown)
+        verboseOpen(ref g, 0x3C, shown)
     }
     nint cm = None
     if data.length() > 0 && data[0] == 0x47 {
         var grr = fileReader(data.clone())
         var gfs = gifFullReadFile(ref g, ref grr, GifReadCompressed, null, HandlerSilent)
         if gfs == None {
-            lerror(ref g, read shown, "file not in GIF format", read List<string>())
+            lerror(ref g, shown, "file not in GIF format", List<string>())
         } else if g.streams[gfs].global == None && (g.streams[gfs].images.length() == 0 || g.images[g.streams[gfs].images[0]].local == None) {
-            lerror(ref g, read shown, "can%,t use as palette (no global color table)", read List<string>())
+            lerror(ref g, shown, "can%,t use as palette (no global color table)", List<string>())
         } else {
             if g.streams[gfs].errors != 0 {
-                lwarning(ref g, read shown, "there were errors reading this GIF", read List<string>())
+                lwarning(ref g, shown, "there were errors reading this GIF", List<string>())
             }
             nint src = g.streams[gfs].global
             if src == None {
@@ -1064,7 +1064,7 @@ nint readColormapData(ref Gt g, read string shown, read List<byte> data) {
         }
         gifDeleteStream(ref g, gfs)
     } else {
-        cm = readTextColormap(ref g, read data, read shown)
+        cm = readTextColormap(ref g, data, shown)
     }
     if g.msgs.verbosing {
         verboseClose(ref g, 0x3E)

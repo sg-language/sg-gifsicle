@@ -16,15 +16,15 @@ const int KcHalf = 0x4000
 const int KcQuarter = 0x2000
 const int KcBits = 15
 
-struct Kcolor : Copyable {
+struct Kcolor : ICopyable {
     short[3] a
 }
 
-struct Wkcolor : Copyable {
+struct Wkcolor : ICopyable {
     int[3] a
 }
 
-struct Kc : Clonable {
+struct Kc : IClonable {
     int curType
     double curGamma
     List<ushort> gamma
@@ -33,9 +33,9 @@ struct Kc : Clonable {
 
 Kc newKc() {
     var gamma = List<ushort>()
-    gamma.addAll(read SrgbGammaTable)
+    gamma.addAll(SrgbGammaTable)
     var revgamma = List<ushort>()
-    revgamma.addAll(read SrgbRevgammaTable)
+    revgamma.addAll(SrgbRevgammaTable)
     return Kc { curType = KcGammaSrgb, curGamma = 2.2, gamma = gamma, revgamma = revgamma }
 }
 
@@ -135,9 +135,9 @@ void kcSetGamma(ref Gt g, int type, double gamma) {
     }
     if type != KcGammaNumeric {
         g.kc.gamma.clear()
-        g.kc.gamma.addAll(read SrgbGammaTable)
+        g.kc.gamma.addAll(SrgbGammaTable)
         g.kc.revgamma.clear()
-        g.kc.revgamma.addAll(read SrgbRevgammaTable)
+        g.kc.revgamma.addAll(SrgbRevgammaTable)
     } else {
         var g0 = List<ushort>.repeat(0, 256)
         var g1 = List<ushort>.repeat(0, 256)
@@ -188,7 +188,7 @@ Kcolor kcOklabTransform(int a0, int a1, int a2) {
 
 // ---- kacolor: a kcolor with a fourth component, alpha ----
 
-struct Kacolor : Copyable {
+struct Kacolor : ICopyable {
     short[4] a
 }
 
@@ -217,7 +217,7 @@ bool kcEq(Kcolor x, Kcolor y) {
 // C keeps them in a vector of four floats where the compiler has one; each lane is the same
 // arithmetic of floats, written here a lane at a time.
 
-struct ScaleColor : Copyable {
+struct ScaleColor : ICopyable {
     float[4] a
 }
 
@@ -261,7 +261,7 @@ void scDiv(ref ScaleColor x, float f) {
 
 // ---- kchist: a histogram of colors, hashed while it is made, then a list ----
 
-struct KchistItem : Copyable {
+struct KchistItem : ICopyable {
     Kacolor ka
     uint count
 }
@@ -403,7 +403,7 @@ Kchist kchistMake(ref Gt g, nint gfs, ref uint ntranspStore) {
         int transparent = g.images[gfi].transparent
         uint oldTransparentCount = 0
         if transparent >= 0 {
-            oldTransparentCount = countOf(read lcount, read gcount, isLocal, (nint)transparent)
+            oldTransparentCount = countOf(lcount, gcount, isLocal, (nint)transparent)
         }
         bool onlyCompressed = !g.images[gfi].hasImg
         if onlyCompressed {
@@ -424,13 +424,13 @@ Kchist kchistMake(ref Gt g, nint gfs, ref uint ntranspStore) {
         if isLocal {
             for i in 0..(nint)g.colormaps[gfcm].ncol {
                 if lcount[i] != 0 && (int)i != transparent {
-                    _ = kchistAdd(ref kch, kcMakegfcg(read g.kc, g.colormaps[gfcm].col[i]), lcount[i])
+                    _ = kchistAdd(ref kch, kcMakegfcg(g.kc, g.colormaps[gfcm].col[i]), lcount[i])
                 }
             }
         }
         if transparent >= 0 {
             nint t = (nint)transparent
-            uint now = countOf(read lcount, read gcount, isLocal, t)
+            uint now = countOf(lcount, gcount, isLocal, t)
             if now != oldTransparentCount {
                 ntransparent = ntransparent.wrappingAdd(now.wrappingSubtract(oldTransparentCount))
                 if isLocal {
@@ -458,7 +458,7 @@ Kchist kchistMake(ref Gt g, nint gfs, ref uint ntranspStore) {
     if global != None {
         for i in 0..(nint)g.colormaps[global].ncol {
             if gcount[i] != 0 {
-                _ = kchistAdd(ref kch, kcMakegfcg(read g.kc, g.colormaps[global].col[i]), gcount[i])
+                _ = kchistAdd(ref kch, kcMakegfcg(g.kc, g.colormaps[global].col[i]), gcount[i])
             }
         }
     }
@@ -469,7 +469,7 @@ Kchist kchistMake(ref Gt g, nint gfs, ref uint ntranspStore) {
 
 // ---- kd3_tree: a kd-tree of 3 dimensions over kcolors ----
 
-struct Kd3Treepos : Copyable {
+struct Kd3Treepos : ICopyable {
     int pivot
     int offset
 }
@@ -598,7 +598,7 @@ int kd3BuildRange(ref Kd3Tree kd3, ref List<int> perm, nint from, int nperm, int
     for i in 0..(nint)kd3.nitems {
         key[i] = (long)(int)kd3.ks[i].a[aindex]
     }
-    sortPerm(ref perm, from, (nint)nperm, read key)
+    sortPerm(ref perm, from, (nint)nperm, key)
 
     // pick pivot: a color component to split
     int m = nperm >> 1
@@ -666,7 +666,7 @@ void kd3Build(ref Kd3Tree kd3) {
             key[i] += 1
         }
     }
-    sortPerm(ref perm, 0, n, read key)
+    sortPerm(ref perm, 0, n, key)
     nint i = 0
     nint delta = 1
     while i + delta < n {

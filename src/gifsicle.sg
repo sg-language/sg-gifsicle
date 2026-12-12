@@ -240,7 +240,7 @@ const int ScaleFactorType = 19
 const int OptimizeType = 20
 const int ResizeMethodType = 21
 
-struct Crop : Copyable {
+struct Crop : ICopyable {
     int ready
     bool transparentEdges
     int specX
@@ -427,7 +427,7 @@ struct StoredFile {
 }
 
 // A colormap transformation: a change of one color to another, or a shell command.
-struct ColorTransform : Clonable {
+struct ColorTransform : IClonable {
     // 1: color change, 2: pipe
     int kind
     Color from
@@ -551,10 +551,10 @@ void clearDefFrameOnceOptions(ref Gt g) {
 nint addFrame(ref Gt g, nint fset, nint gfs, nint gfi) {
     g.streams[gfs].refcount += 1
     g.images[gfi].refcount += 1
-    var f = frameCopy(read g.defFrame)
+    var f = frameCopy(g.defFrame)
     f.stream = gfs
     f.image = gfi
-    gifCopyExtensions(ref f.extensions, read g.defFrame.extensions)
+    gifCopyExtensions(ref f.extensions, g.defFrame.extensions)
     g.framesets[fset].f.add(f)
     clearDefFrameOnceOptions(ref g)
     return g.framesets[fset].f.length() - 1
@@ -605,14 +605,14 @@ bool changed(int next, int flag) {
 
 void markFrame(ref Gt g, int what) {
     if changed(g.nextFrame, what) {
-        redundantOptionWarning(ref g, read frameOptionType(what))
+        redundantOptionWarning(ref g, frameOptionType(what))
     }
     g.nextFrame |= 1 << what
 }
 
 void markOutput(ref Gt g, int what) {
     if changed(g.nextOutput, what) {
-        redundantOptionWarning(ref g, read outputOptionType(what))
+        redundantOptionWarning(ref g, outputOptionType(what))
     }
     g.nextOutput |= 1 << what
 }
@@ -629,11 +629,11 @@ int setMode(ref Gt g, int newmode) {
         }
     }
     if g.mode != Infoing && g.infoing == 1 {
-        stopError(ref g, "%<--info%> suppresses normal output, can%,t use with an\n  output mode like %<--merge%> or %<--batch%>.\n  (Try %<-II%>, which doesn%,t suppress normal output.)", read List<string>())
+        stopError(ref g, "%<--info%> suppresses normal output, can%,t use with an\n  output mode like %<--merge%> or %<--batch%>.\n  (Try %<-II%>, which doesn%,t suppress normal output.)", List<string>())
         return -1
     }
     if newmode != BlankMode && newmode != g.mode {
-        stopError(ref g, "too late to change modes", read List<string>())
+        stopError(ref g, "too late to change modes", List<string>())
         return -1
     }
     return 0
@@ -644,7 +644,7 @@ void setFrameChange(ref Gt g, int kind) {
         return
     }
     if (g.framesDone & FrameSelectionModeMask) != 0 {
-        stopError(ref g, "frame selection and frame changes don%,t mix", read List<string>())
+        stopError(ref g, "frame selection and frame changes don%,t mix", List<string>())
         return
     }
     g.nestedMode = g.mode
@@ -658,7 +658,7 @@ void setFrameChange(ref Gt g, int kind) {
         g.clp.val.fs.frame1 += g.firstInputFrame
         g.clp.val.fs.frame2 += g.firstInputFrame
         if g.clp.val.fs.frame1 < g.firstInputFrame || (nint)g.clp.val.fs.frame2 >= g.framesets[g.frames].f.length() {
-            stopError(ref g, "frame out of range", read List<string>())
+            stopError(ref g, "frame out of range", List<string>())
             return
         }
     }
@@ -716,7 +716,7 @@ void deleteMatchingExtensions(ref List<Extension> exts, int flags) {
     var kept = List<Extension>()
     var all = exts.replace(List<Extension>())
     for ex in all {
-        if (flags & extensionFlag(read ex)) == 0 {
+        if (flags & extensionFlag(ex)) == 0 {
             kept.add(ex)
         }
     }
@@ -746,7 +746,7 @@ void showFrame(ref Gt g, int imagenumber, bool usename) {
     if g.input == None {
         return
     }
-    var gfi = gifGetImage(read g, g.input, imagenumber)
+    var gfi = gifGetImage(g, g.input, imagenumber)
     if gfi == None {
         return
     }
@@ -768,9 +768,9 @@ void showFrame(ref Gt g, int imagenumber, bool usename) {
 // ---- input ----
 
 void gifreadError(ref Gt g, nint gfs, nint gfi, int isError, read string? message) {
-    int whichImage = gifImageNumber(read g, gfs, gfi)
+    int whichImage = gifImageNumber(g, gfs, gfi)
     if gfs != None && whichImage < 0 {
-        whichImage = gifImageCount(read g, gfs)
+        whichImage = gifImageCount(g, gfs)
     }
     // ignore warnings if "no_warning", and everything after a fatal error
     if (g.msgs.noWarnings && isError == 0) || g.msgs.stopping {
@@ -785,16 +785,16 @@ void gifreadError(ref Gt g, nint gfs, nint gfi, int isError, read string? messag
         if gfs != None && g.streams[gfs].hasLandmark {
             filename = g.streams[gfs].landmark.clone()
         }
-        if gfi != None && (whichImage != 0 || gifImageCount(read g, gfs) > 1) {
+        if gfi != None && (whichImage != 0 || gifImageCount(g, gfs) > 1) {
             int shown = whichImage
             if whichImage < 0 {
-                shown = gifImageCount(read g, gfs)
+                shown = gifImageCount(g, gfs)
             }
             landmark = $"{filename}:#{shown}".toString()
         } else {
             landmark = filename
         }
-        landmark = cutText(read landmark, 255)
+        landmark = cutText(landmark, 255)
     }
 
     if g.rderr.lastMessage.length() > 0 && g.rderr.differentErrorCount <= 10 &&
@@ -812,16 +812,16 @@ void gifreadError(ref Gt g, nint gfs, nint gfi, int isError, read string? messag
             // error already reported
         } else if g.rderr.sameErrorCount == 1 {
             if g.rderr.lastIsError != 0 {
-                lerror(ref g, read lastLandmark, "%s%s", read List<string> { etype, lastMessage })
+                lerror(ref g, lastLandmark, "%s%s", List<string> { etype, lastMessage })
             } else {
-                lwarning(ref g, read lastLandmark, "%s%s", read List<string> { etype, lastMessage })
+                lwarning(ref g, lastLandmark, "%s%s", List<string> { etype, lastMessage })
             }
         } else if g.rderr.sameErrorCount > 0 {
             var times = $"{g.rderr.sameErrorCount}".toString()
             if g.rderr.lastIsError != 0 {
-                lerror(ref g, read lastLandmark, "%s%s (%d times)", read List<string> { etype, lastMessage, times })
+                lerror(ref g, lastLandmark, "%s%s (%d times)", List<string> { etype, lastMessage, times })
             } else {
-                lwarning(ref g, read lastLandmark, "%s%s (%d times)", read List<string> { etype, lastMessage, times })
+                lwarning(ref g, lastLandmark, "%s%s (%d times)", List<string> { etype, lastMessage, times })
             }
         }
         g.msgs.errorCount = oldErrorCount
@@ -834,12 +834,12 @@ void gifreadError(ref Gt g, nint gfs, nint gfi, int isError, read string? messag
             g.rderr.differentErrorCount += 1
         }
         g.rderr.sameErrorCount += 1
-        g.rderr.lastMessage = cutText(read message, 255)
+        g.rderr.lastMessage = cutText(message, 255)
         g.rderr.lastLandmark = landmark.clone()
         g.rderr.lastIsError = isError
         if g.rderr.differentErrorCount == 11 {
             if !(gfi != None && g.images[gfi].userFlags != 0) {
-                contextMessage(ref g, 0, "(plus more errors; is this GIF corrupt?)", read List<string>())
+                contextMessage(ref g, 0, "(plus more errors; is this GIF corrupt?)", List<string>())
             }
             g.rderr.differentErrorCount += 1
         }
@@ -848,10 +848,10 @@ void gifreadError(ref Gt g, nint gfs, nint gfi, int isError, read string? messag
     }
 
     if message is not null && g.msgs.noIgnoreErrors && !g.msgs.stopping {
-        var missing = scanMissingPixels(read message)
+        var missing = scanMissingPixels(message)
         if missing is not null && missing > 10000 {
             gifreadError(ref g, gfs, None, -1, null)
-            lerror(ref g, read landmark, "fatal error: too many missing pixels, giving up", read List<string>())
+            lerror(ref g, landmark, "fatal error: too many missing pixels, giving up", List<string>())
             // input_stream discards the stream
             g.msgs.stopping = true
         }
@@ -891,7 +891,7 @@ string cutText(read string s, nint n) {
 nint openGiffile(ref Gt g, read string? name, ref Reader opened) {
     if name is null || name == "-" {
         if stdinIsTerminal() {
-            lerror(ref g, "<stdin>", "Is a terminal", read List<string>())
+            lerror(ref g, "<stdin>", "Is a terminal", List<string>())
             return -3
         }
         if !g.stdinRead {
@@ -917,7 +917,7 @@ nint openGiffile(ref Gt g, read string? name, ref Reader opened) {
             return -2
         }
         Error(cause) => {
-            lerror(ref g, name, "%s", read List<string> { ioErrorText(cause) })
+            lerror(ref g, name, "%s", List<string> { ioErrorText(cause) })
             return -3
         }
     }
@@ -927,7 +927,7 @@ void closeGiffile(ref Gt g, nint which, bool finalIn) {
     bool final = finalIn
     if which >= 0 {
         if !final && g.nextfile {
-            if gifEof(read g.storedFiles[which].reader) {
+            if gifEof(g.storedFiles[which].reader) {
                 final = true
             }
         }
@@ -988,11 +988,11 @@ void inputStream(ref Gt g, read string? name0) {
         }
 
         // check for empty file
-        if gifEof(read grr) {
+        if gifEof(grr) {
             if (g.gifReadFlags & GifReadTrailingGarbageOk) == 0 {
-                lerror(ref g, read name, "empty file", read List<string>())
+                lerror(ref g, name, "empty file", List<string>())
             } else if g.nextfile {
-                lerror(ref g, read name, "no more images in file", read List<string>())
+                lerror(ref g, name, "no more images in file", List<string>())
             }
             putReader(ref g, which, ref opened, grr)
             closeGiffile(ref g, which, true)
@@ -1000,22 +1000,22 @@ void inputStream(ref Gt g, read string? name0) {
         }
 
         if g.msgs.verbosing {
-            verboseOpen(ref g, 0x3C, read name)
+            verboseOpen(ref g, 0x3C, name)
         }
 
         // read file
         int oldErrorCount = g.msgs.errorCount
-        var gfs = gifFullReadFile(ref g, ref grr, g.gifReadFlags | GifReadCompressed, read name, HandlerGifsicle)
-        if (gfs == None || (gifImageCount(read g, gfs) == 0 && g.streams[gfs].errors > 0)) && componentno != 1 {
-            lerror(ref g, read name, "trailing garbage ignored", read List<string>())
+        var gfs = gifFullReadFile(ref g, ref grr, g.gifReadFlags | GifReadCompressed, name, HandlerGifsicle)
+        if (gfs == None || (gifImageCount(g, gfs) == 0 && g.streams[gfs].errors > 0)) && componentno != 1 {
+            lerror(ref g, name, "trailing garbage ignored", List<string>())
         }
         if !g.msgs.noIgnoreErrors {
             g.msgs.errorCount = oldErrorCount
         }
 
-        if gfs == None || (gifImageCount(read g, gfs) == 0 && g.streams[gfs].errors > 0) || g.msgs.stopping {
+        if gfs == None || (gifImageCount(g, gfs) == 0 && g.streams[gfs].errors > 0) || g.msgs.stopping {
             if gfs == None && componentno == 1 && !g.msgs.stopping {
-                lerror(ref g, read name, "file not in GIF format", read List<string>())
+                lerror(ref g, name, "file not in GIF format", List<string>())
             }
             if gfs != None {
                 gifDeleteStream(ref g, gfs)
@@ -1031,7 +1031,7 @@ void inputStream(ref Gt g, read string? name0) {
         // special processing for components after the first
         if componentno > 1 {
             if g.mode == Batching || g.mode == Inserting {
-                stopError(ref g, "%s: %<--multifile%> is useful only in merge mode", read List<string> { name })
+                stopError(ref g, "%s: %<--multifile%> is useful only in merge mode", List<string> { name })
                 gifDeleteStream(ref g, gfs)
                 if g.msgs.verbosing {
                     verboseClose(ref g, 0x3E)
@@ -1091,7 +1091,7 @@ void inputStream(ref Gt g, read string? name0) {
         // The first frame gets a copy of def_frame's extensions; def_frame keeps them for a later
         // frame selection.
         var oldExtensions = g.defFrame.extensions.clone()
-        var oldDefFrame = frameCopy(read g.defFrame)
+        var oldDefFrame = frameCopy(g.defFrame)
         g.inputFrames = g.frames
         g.firstInputFrame = (int)g.framesets[g.frames].f.length()
         g.defFrame.positionIsOffset = true
@@ -1108,15 +1108,15 @@ void inputStream(ref Gt g, read string? name0) {
             int sw = (int)g.streams[gfs].screenWidth
             int sh = (int)g.streams[gfs].screenHeight
             if sw > g.maxScreenWidth || sh > g.maxScreenHeight {
-                lerror(ref g, read name, "screen size %dx%d too large to unoptimize\n  (The limit is %dx%d. Change it with %<--max-screen%>.)", read List<string> {
+                lerror(ref g, name, "screen size %dx%d too large to unoptimize\n  (The limit is %dx%d. Change it with %<--max-screen%>.)", List<string> {
                     $"{sw}".toString(), $"{sh}".toString(), $"{g.maxScreenWidth}".toString(), $"{g.maxScreenHeight}".toString(),
                 })
             } else if !gifFullUnoptimize(ref g, gfs, GifUnoptimizeSimplestDisposal) {
                 if !g.msgs.unoptimizeComplexityContext {
-                    lwarning(ref g, read name, "GIF too complex to unoptimize\n  (The reason was local color tables or complex transparency.\n  Try running the GIF through %<gifsicle --colors=255%> first.)", read List<string>())
+                    lwarning(ref g, name, "GIF too complex to unoptimize\n  (The reason was local color tables or complex transparency.\n  Try running the GIF through %<gifsicle --colors=255%> first.)", List<string>())
                     g.msgs.unoptimizeComplexityContext = true
                 } else {
-                    lwarning(ref g, read name, "GIF too complex to unoptimize", read List<string>())
+                    lwarning(ref g, name, "GIF too complex to unoptimize", List<string>())
                 }
             }
         }
@@ -1199,7 +1199,7 @@ void setNewFixedColormap(ref Gt g, read string? name, bool exact) {
 
 void doColormapChange(ref Gt g, nint gfs) {
     if g.activeOutput.colormapFixed != None {
-        var od = outputDataCopy(read g.activeOutput)
+        var od = outputDataCopy(g.activeOutput)
         colormapStream(ref g, gfs, g.activeOutput.colormapFixed, ref od, !g.activeOutput.colormapFixedExact)
     }
     if g.activeOutput.colormapSize > 0 {
@@ -1212,11 +1212,11 @@ void doColormapChange(ref Gt g, nint gfs) {
         uint ntransp = 0
         var kch = kchistMake(ref g, gfs, ref ntransp)
         if kch.n <= g.activeOutput.colormapSize && !anyLocals && g.activeOutput.colormapFixed == None {
-            warning(ref g, 1, "trivial adaptive palette (only %d colors in source)", read List<string> { $"{kch.n}".toString() })
+            warning(ref g, 1, "trivial adaptive palette (only %d colors in source)", List<string> { $"{kch.n}".toString() })
             return
         }
         g.activeOutput.colormapNeedsTransparency = ntransp > 0
-        var od = outputDataCopy(read g.activeOutput)
+        var od = outputDataCopy(g.activeOutput)
         nint newCm = None
         if g.activeOutput.colormapAlgorithm == ColormapDiversity {
             newCm = colormapFlatDiversity(ref g, ref kch, ref od)
@@ -1225,7 +1225,7 @@ void doColormapChange(ref Gt g, nint gfs) {
         } else if g.activeOutput.colormapAlgorithm == ColormapMedianCut {
             newCm = colormapMedianCut(ref g, ref kch, ref od)
         } else {
-            fatalError(ref g, "can't happen", read List<string>())
+            fatalError(ref g, "can't happen", List<string>())
         }
         colormapStream(ref g, gfs, newCm, ref od, true)
         gifDeleteColormap(ref g, newCm)
@@ -1238,19 +1238,19 @@ void writeStream(ref Gt g, read string? outputName, nint gfs) {
     var info = g.gifWriteInfo
     if outputName is null {
         if stdoutIsTerminal() {
-            lerror(ref g, "<stdout>", "Is a terminal: try `-o OUTPUTFILE`", read List<string>())
+            lerror(ref g, "<stdout>", "Is a terminal: try `-o OUTPUTFILE`", List<string>())
             return
         }
-        _ = gifFullWriteFile(ref g, gfs, read info, ref Stdout)
+        _ = gifFullWriteFile(ref g, gfs, info, ref Stdout)
         _ = Stdout.flush()
         g.anyOutputSuccessful = true
         return
     }
     // As C, the file is opened before the GIF is written, and nothing is done when it cannot be.
-    match File.create(read outputName) {
+    match File.create(outputName) {
         Ok(opened) => {
             var file = opened
-            var failed = gifFullWriteFile(ref g, gfs, read info, ref file)
+            var failed = gifFullWriteFile(ref g, gfs, info, ref file)
             match file.close() {
                 Ok => {}
                 Error(cause) => if failed is null {
@@ -1259,10 +1259,10 @@ void writeStream(ref Gt g, read string? outputName, nint gfs) {
             }
             g.anyOutputSuccessful = true
             if failed is not null {
-                lerror(ref g, outputName, "%s", read List<string> { ioErrorText(failed) })
+                lerror(ref g, outputName, "%s", List<string> { ioErrorText(failed) })
             }
         }
-        Error(cause) => lerror(ref g, outputName, "%s", read List<string> { ioErrorText(cause) })
+        Error(cause) => lerror(ref g, outputName, "%s", List<string> { ioErrorText(cause) })
     }
 }
 
@@ -1277,7 +1277,7 @@ void mergeAndWriteFrames(ref Gt g, read string? outfile, int f1, int f2) {
         if outfile is not null {
             shown = outfile.clone()
         }
-        verboseOpen(ref g, 0x5B, read shown)
+        verboseOpen(ref g, 0x5B, shown)
     }
     if outfile is not null {
         g.activeOutput.hasActiveOutputName = true
@@ -1336,8 +1336,8 @@ void mergeAndWriteFrames(ref Gt g, read string? outfile, int f1, int f2) {
                 applyColorTransforms(ref g, false, out)
             }
             if (g.activeOutput.optimizing & GtOptMask) != 0 {
-                var od = outputDataCopy(read g.activeOutput)
-                optimizeFragments(ref g, out, read od, hugeStream)
+                var od = outputDataCopy(g.activeOutput)
+                optimizeFragments(ref g, out, od, hugeStream)
             }
             writeStream(ref g, outfile, out)
         }
@@ -1365,7 +1365,7 @@ void outputInformation(ref Gt g, read string? outfile) {
             if g.framesets[fset].f[i].hasInputFilename {
                 filename = g.framesets[fset].f[i].inputFilename.clone()
             }
-            streamInfo(ref g, ref out, gfs, read filename, g.framesets[fset].f[i].infoFlags)
+            streamInfo(ref g, ref out, gfs, filename, g.framesets[fset].f[i].infoFlags)
             // C writes as it goes; the information is written at the end of each stream
             for j in i..n {
                 if g.framesets[fset].f[j].stream == gfs {
@@ -1377,13 +1377,13 @@ void outputInformation(ref Gt g, read string? outfile) {
         }
     }
     if g.infoing == 2 {
-        writeError(read out)
+        writeError(out)
     } else if outfile is null {
-        writeOutput(ref g, read out)
+        writeOutput(ref g, out)
     } else {
-        match File.writeBytes(read outfile, read out) {
+        match File.writeBytes(outfile, out) {
             Ok => {}
-            Error(cause) => lerror(ref g, outfile, "%s", read List<string> { ioErrorText(cause) })
+            Error(cause) => lerror(ref g, outfile, "%s", List<string> { ioErrorText(cause) })
         }
     }
 }
@@ -1399,18 +1399,18 @@ void outputFrames(ref Gt g) {
 
     // Output information only now.
     if g.infoing != 0 {
-        outputInformation(ref g, read outfile)
+        outputInformation(ref g, outfile)
     }
 
     // An input with no images produces no output, which is an error.
     if g.infoing != 1 {
         if g.mode == Merging || g.mode == Batching || g.mode == Infoing {
-            mergeAndWriteFrames(ref g, read outfile, 0, -1)
+            mergeAndWriteFrames(ref g, outfile, 0, -1)
         } else if g.mode == Exploding {
             int maxNimages = 0
             nint n = g.framesets[g.frames].f.length()
             for i in 0..n {
-                int count = gifImageCount(read g, g.framesets[g.frames].f[i].stream)
+                int count = gifImageCount(g, g.framesets[g.frames].f[i].stream)
                 if count > maxNimages {
                     maxNimages = count
                 }
@@ -1420,22 +1420,22 @@ void outputFrames(ref Gt g) {
                 explodeTo = outfile.clone()
             }
             if n == 0 {
-                error(ref g, 1, "empty output GIF not written", read List<string>())
+                error(ref g, 1, "empty output GIF not written", List<string>())
             }
             for i in 0..n {
                 nint gfs = g.framesets[g.frames].f[i].stream
                 nint gfi = g.framesets[g.frames].f[i].image
-                int imagenumber = gifImageNumber(read g, gfs, gfi)
+                int imagenumber = gifImageNumber(g, gfs, gfi)
                 List<byte>? imagename = null
                 if g.framesets[g.frames].f[i].explodeByName {
                     int noexf = g.framesets[g.frames].f[i].noExtensionsFlag | g.framesets[g.frames].f[i].frameNoExtensionsFlag
-                    imagename = gifExtensionListName(read g.framesets[g.frames].f[i].extensions)
+                    imagename = gifExtensionListName(g.framesets[g.frames].f[i].extensions)
                     if imagename is null && (noexf & NoexfName) == 0 {
-                        imagename = gifImageName(read g, gfi)
+                        imagename = gifImageName(g, gfi)
                     }
                 }
-                var explodename = explodeFilename(read explodeTo, imagenumber, read imagename, maxNimages)
-                mergeAndWriteFrames(ref g, read explodename, (int)i, (int)i)
+                var explodename = explodeFilename(explodeTo, imagenumber, imagename, maxNimages)
+                mergeAndWriteFrames(ref g, explodename, (int)i, (int)i)
             }
         }
     }
@@ -1478,7 +1478,7 @@ bool handleExtension(ref Gt g, bool isApp) {
     var extensionType = g.clp.vstr.clone()
     var body = clpShift(ref g.clp, true)
     if body is null {
-        clpOptionError(ref g, "%O requires two arguments", read List<string>())
+        clpOptionError(ref g, "%O requires two arguments", List<string>())
         return false
     }
     int kind = 0
@@ -1487,7 +1487,7 @@ bool handleExtension(ref Gt g, bool isApp) {
     if isApp {
         // identifier + authentication code: exactly 11 bytes
         if t.length() > 11 {
-            clpOptionError(ref g, "%O: extension name too long", read List<string>())
+            clpOptionError(ref g, "%O: extension name too long", List<string>())
             return false
         }
         var a = List<byte>.repeat(0, 11)
@@ -1499,13 +1499,13 @@ bool handleExtension(ref Gt g, bool isApp) {
     } else {
         var n = cStrtoNum(t, 0, 0, true)
         if n.end == 0 || n.end != t.length() || n.l < 0 || n.l >= 255 {
-            clpOptionError(ref g, "%O: extension type must be number between 0 and 254", read List<string>())
+            clpOptionError(ref g, "%O: extension type must be number between 0 and 254", List<string>())
             return false
         }
         kind = (int)n.l
     }
-    var gfex = gifNewExtensionData(kind, read appname, body.asBytes())
-    markExtensionChange(ref g, extensionFlag(read gfex))
+    var gfex = gifNewExtensionData(kind, appname, body.asBytes())
+    markExtensionChange(ref g, extensionFlag(gfex))
     g.defFrame.extensions.add(gfex)
     return true
 }
@@ -1531,7 +1531,7 @@ void initializeDefFrame(ref Gt g) {
     g.defOutput.colormapGamma = 2.2
     g.defOutput.scaling = GtScalingNone
     g.defOutput.scaleMethod = ScaleMethodMix
-    g.activeOutput = outputDataCopy(read g.defOutput)
+    g.activeOutput = outputDataCopy(g.defOutput)
 }
 
 void combineOutputOptions(ref Gt g) {
@@ -1579,7 +1579,7 @@ void combineOutputOptions(ref Gt g) {
     }
     if changed(recent, ChDither) {
         markOutput(ref g, ChDither)
-        copyDither(ref g.activeOutput, read g.defOutput)
+        copyDither(ref g.activeOutput, g.defOutput)
     }
     if changed(recent, ChGamma) {
         markOutput(ref g, ChGamma)
@@ -1617,10 +1617,10 @@ void combineOutputOptions(ref Gt g) {
 
 void redundantOptionWarning(ref Gt g, read string opttype) {
     if !g.msgs.redundantOptionContext {
-        warning(ref g, 0, "redundant %s option\n  (The %s option was overridden by another %s option\n  before it had any effect.)", read List<string> { opttype.clone(), opttype.clone(), opttype.clone() })
+        warning(ref g, 0, "redundant %s option\n  (The %s option was overridden by another %s option\n  before it had any effect.)", List<string> { opttype.clone(), opttype.clone(), opttype.clone() })
         g.msgs.redundantOptionContext = true
     } else {
-        warning(ref g, 0, "redundant %s option", read List<string> { opttype.clone() })
+        warning(ref g, 0, "redundant %s option", List<string> { opttype.clone() })
     }
 }
 
@@ -1630,10 +1630,10 @@ void printUselessOptions(ref Gt g, read string typeName, int value, int kind) {
     while (1 << i) <= value {
         if changed(value, i) {
             if !explanationPrinted {
-                warning(ref g, 0, "useless %s-related %s option\n  (It didn%,t affect any %s.)", read List<string> { optionTypeName(kind, i), typeName.clone(), typeName.clone() })
+                warning(ref g, 0, "useless %s-related %s option\n  (It didn%,t affect any %s.)", List<string> { optionTypeName(kind, i), typeName.clone(), typeName.clone() })
                 explanationPrinted = true
             } else {
-                warning(ref g, 0, "useless %s-related %s option", read List<string> { optionTypeName(kind, i), typeName.clone() })
+                warning(ref g, 0, "useless %s-related %s option", List<string> { optionTypeName(kind, i), typeName.clone() })
             }
         }
         i += 1
@@ -1709,7 +1709,7 @@ bool parseResizeGeometryOpt(ref Gt g, read string str) {
         p += 1
     }
     if bad {
-        clpOptionError(ref g, "argument to %O must be a valid geometry specification", read List<string>())
+        clpOptionError(ref g, "argument to %O must be a valid geometry specification", List<string>())
         return false
     }
     if scale {
@@ -1749,7 +1749,7 @@ int parseUserValue(ref Gt g, int valType, read byte[] arg, bool complain) {
     return 0
 }
 
-struct OptDef : Copyable {
+struct OptDef : ICopyable {
     int shortName
     int id
     int valType
@@ -1882,19 +1882,19 @@ void defineOptions(ref Gt g) {
     option(ref g, ref o, "threads", 0x6A, ThreadsOpt, ClpValUnsigned, ClpOptional | n)
     clpSetOptions(ref g.clp, o)
 
-    clpAddStringListType(ref g.clp, LoopType, ClpAllowNumbers, read List<string> { "infinite", "forever" }, read List<long> { 0, 0 })
+    clpAddStringListType(ref g.clp, LoopType, ClpAllowNumbers, List<string> { "infinite", "forever" }, List<long> { 0, 0 })
     clpAddStringListType(ref g.clp, DisposalType, ClpAllowNumbers,
-        read List<string> { "none", "asis", "background", "bg", "previous" },
-        read List<long> { (long)GifDisposalNone, (long)GifDisposalAsis, (long)GifDisposalBackground, (long)GifDisposalBackground, (long)GifDisposalPrevious })
+        List<string> { "none", "asis", "background", "bg", "previous" },
+        List<long> { (long)GifDisposalNone, (long)GifDisposalAsis, (long)GifDisposalBackground, (long)GifDisposalBackground, (long)GifDisposalPrevious })
     clpAddStringListType(ref g.clp, ColormapAlgType, 0,
-        read List<string> { "diversity", "blend-diversity", "median-cut" },
-        read List<long> { (long)ColormapDiversity, (long)ColormapBlendDiversity, (long)ColormapMedianCut })
+        List<string> { "diversity", "blend-diversity", "median-cut" },
+        List<long> { (long)ColormapDiversity, (long)ColormapBlendDiversity, (long)ColormapMedianCut })
     clpAddStringListType(ref g.clp, OptimizeType, ClpAllowNumbers,
-        read List<string> { "keep-empty", "no-keep-empty", "drop-empty", "no-drop-empty" },
-        read List<long> { (long)GtOptKeepempty + 1, (long)GtOptKeepempty, (long)GtOptKeepempty, (long)GtOptKeepempty + 1 })
+        List<string> { "keep-empty", "no-keep-empty", "drop-empty", "no-drop-empty" },
+        List<long> { (long)GtOptKeepempty + 1, (long)GtOptKeepempty, (long)GtOptKeepempty, (long)GtOptKeepempty + 1 })
     clpAddStringListType(ref g.clp, ResizeMethodType, 0,
-        read List<string> { "point", "sample", "mix", "box", "catrom", "lanczos", "lanczos2", "lanczos3", "mitchell", "fast", "good" },
-        read List<long> {
+        List<string> { "point", "sample", "mix", "box", "catrom", "lanczos", "lanczos2", "lanczos3", "mitchell", "fast", "good" },
+        List<long> {
             (long)ScaleMethodPoint, (long)ScaleMethodPoint, (long)ScaleMethodMix, (long)ScaleMethodBox,
             (long)ScaleMethodCatrom, (long)ScaleMethodLanczos3, (long)ScaleMethodLanczos2,
             (long)ScaleMethodLanczos3, (long)ScaleMethodMitchell, (long)ScaleMethodPoint, (long)ScaleMethodMix,
@@ -1970,8 +1970,8 @@ int gifsicleMain(ref Gt g) {
         } else if opt == AlterDoneOpt {
             frameChangeDone(ref g)
         } else if opt == NameOpt && !g.clp.negated {
-            if changed(g.nextFrame, ChName) && gifExtensionListName(read g.defFrame.extensions) is not null {
-                redundantOptionWarning(ref g, read frameOptionType(ChName))
+            if changed(g.nextFrame, ChName) && gifExtensionListName(g.defFrame.extensions) is not null {
+                redundantOptionWarning(ref g, frameOptionType(ChName))
             }
             g.nextFrame |= 1 << ChName
             var gfex = gifNewExtensionData(GifExName, "".asBytes(), g.clp.vstr.asBytes())
@@ -2053,7 +2053,7 @@ int gifsicleMain(ref Gt g) {
                 g.maxScreenWidth = GifMaxScreenWidth
                 g.maxScreenHeight = GifMaxScreenHeight
             } else if g.clp.val.ints[0] <= 0 || g.clp.val.ints[1] <= 0 {
-                clpOptionError(ref g, "argument to %O must be a positive WxH", read List<string>())
+                clpOptionError(ref g, "argument to %O must be a positive WxH", List<string>())
                 badOption = true
             } else {
                 g.maxScreenWidth = g.clp.val.ints[0]
@@ -2136,7 +2136,7 @@ int gifsicleMain(ref Gt g) {
             if g.clp.negated {
                 g.defFrame.delay = 0
             } else if g.clp.val.i < 0 || g.clp.val.i > GifMaxDelay {
-                error(ref g, 0, "delay must be between 0 and 65535", read List<string>())
+                error(ref g, 0, "delay must be between 0 and 65535", List<string>())
             } else {
                 g.defFrame.delay = g.clp.val.i
             }
@@ -2147,7 +2147,7 @@ int gifsicleMain(ref Gt g) {
             if g.clp.negated {
                 g.defFrame.disposal = GifDisposalNone
             } else if g.clp.val.i < 0 || g.clp.val.i > 7 {
-                error(ref g, 0, "disposal must be between 0 and 7", read List<string>())
+                error(ref g, 0, "disposal must be between 0 and 7", List<string>())
             } else {
                 g.defFrame.disposal = g.clp.val.i
             }
@@ -2158,7 +2158,7 @@ int gifsicleMain(ref Gt g) {
             if g.clp.negated {
                 g.defOutput.loopcount = -1
             } else if g.clp.haveVal && (g.clp.val.i < 0 || g.clp.val.i > 65535) {
-                error(ref g, 0, "loopcount must be between 0 and 65535", read List<string>())
+                error(ref g, 0, "loopcount must be between 0 and 65535", List<string>())
             } else if g.clp.haveVal {
                 g.defOutput.loopcount = g.clp.val.i
             } else {
@@ -2208,7 +2208,7 @@ int gifsicleMain(ref Gt g) {
             if g.clp.negated {
                 deleteColorTransforms(ref g.inputTransforms, 1)
             } else if g.clp.val.cs[1].haspixel != 0 {
-                error(ref g, 0, "COLOR2 must be in RGB format in %<--change-color COLOR1 COLOR2%>", read List<string>())
+                error(ref g, 0, "COLOR2 must be in RGB format in %<--change-color COLOR1 COLOR2%>", List<string>())
             } else {
                 g.inputTransforms.add(ColorTransform { kind = 1, from = g.clp.val.cs[0], to = g.clp.val.cs[1], command = "" })
             }
@@ -2226,7 +2226,7 @@ int gifsicleMain(ref Gt g) {
             } else {
                 g.defOutput.colormapSize = g.clp.val.i
                 if g.defOutput.colormapSize < 2 || g.defOutput.colormapSize > 256 {
-                    clpOptionError(ref g, "argument to %O must be between 2 and 256", read List<string>())
+                    clpOptionError(ref g, "argument to %O must be between 2 and 256", List<string>())
                     badOption = true
                 }
             }
@@ -2241,7 +2241,7 @@ int gifsicleMain(ref Gt g) {
                 g.defOutput.colormapFixed = None
             } else {
                 var name = g.clp.vstr.clone()
-                setNewFixedColormap(ref g, read name, opt == UseExactColormapOpt)
+                setNewFixedColormap(ref g, name, opt == UseExactColormapOpt)
             }
         } else if opt == ColormapAlgorithmOpt {
             markOutput(ref g, ChColormapMethod)
@@ -2260,8 +2260,8 @@ int gifsicleMain(ref Gt g) {
                 markOutput(ref g, ChDither)
             }
             g.nextOutput |= 1 << ChDither
-            if setDitherType(ref g.defOutput, read name) < 0 {
-                clpOptionError(ref g, "%<%s%> is not a valid dither", read List<string> { name.clone() })
+            if setDitherType(ref g.defOutput, name) < 0 {
+                clpOptionError(ref g, "%<%s%> is not a valid dither", List<string> { name.clone() })
                 badOption = true
             } else {
                 g.defOutput.ditherName = name
@@ -2287,7 +2287,7 @@ int gifsicleMain(ref Gt g) {
                         g.defOutput.colormapGammaType = KcGammaNumeric
                         g.defOutput.colormapGamma = d.value
                     } else {
-                        clpOptionError(ref g, "invalid gamma %<%s%> (want srgb or a positive number)", read List<string> { s.clone() })
+                        clpOptionError(ref g, "invalid gamma %<%s%> (want srgb or a positive number)", List<string> { s.clone() })
                         badOption = true
                     }
                 }
@@ -2297,7 +2297,7 @@ int gifsicleMain(ref Gt g) {
             if g.clp.negated {
                 g.defOutput.scaling = GtScalingNone
             } else if g.clp.val.ints[0] <= 0 && g.clp.val.ints[1] <= 0 {
-                error(ref g, 0, "one of W and H must be positive in %<%s WxH%>", read List<string> { clpCurOptionName(read g.clp) })
+                error(ref g, 0, "one of W and H must be positive in %<%s WxH%>", List<string> { clpCurOptionName(g.clp) })
                 g.defOutput.scaling = GtScalingNone
             } else {
                 g.defOutput.scaling = GtScalingResize
@@ -2317,9 +2317,9 @@ int gifsicleMain(ref Gt g) {
             if g.clp.negated {
                 g.defOutput.scaling = GtScalingNone
             } else if g.clp.val.u > 65535 {
-                error(ref g, 0, "%s argument must be at most 65535", read List<string> { clpCurOptionName(read g.clp) })
+                error(ref g, 0, "%s argument must be at most 65535", List<string> { clpCurOptionName(g.clp) })
             } else if g.clp.val.u == 0 {
-                error(ref g, 0, "%s argument must be positive", read List<string> { clpCurOptionName(read g.clp) })
+                error(ref g, 0, "%s argument must be positive", List<string> { clpCurOptionName(g.clp) })
                 g.defOutput.scaling = GtScalingNone
             } else {
                 var dimen = int[2] { 0, 0 }
@@ -2344,7 +2344,7 @@ int gifsicleMain(ref Gt g) {
             if g.clp.negated {
                 g.defOutput.scaling = GtScalingNone
             } else if g.clp.val.ds[0] <= 0.0 || g.clp.val.ds[1] <= 0.0 {
-                error(ref g, 0, "%s X and Y factors must be positive", read List<string> { clpCurOptionName(read g.clp) })
+                error(ref g, 0, "%s X and Y factors must be positive", List<string> { clpCurOptionName(g.clp) })
                 g.defOutput.scaling = GtScalingNone
             } else {
                 g.defOutput.scaling = GtScalingScale
@@ -2358,7 +2358,7 @@ int gifsicleMain(ref Gt g) {
                 g.defOutput.scaling = GtScalingNone
             } else {
                 var s = g.clp.val.s.clone()
-                if !parseResizeGeometryOpt(ref g, read s) {
+                if !parseResizeGeometryOpt(ref g, s) {
                     badOption = true
                 }
             }
@@ -2373,15 +2373,15 @@ int gifsicleMain(ref Gt g) {
                 g.defOutput.scaleColors = g.clp.val.i
             }
             if g.defOutput.scaleColors < 0 {
-                error(ref g, 0, "%s must be nonnegative", read List<string> { clpCurOptionName(read g.clp) })
+                error(ref g, 0, "%s must be nonnegative", List<string> { clpCurOptionName(g.clp) })
                 g.defOutput.scaleColors = 0
             } else if g.defOutput.scaleColors > 256 {
-                error(ref g, 0, "%s can be at most 256", read List<string> { clpCurOptionName(read g.clp) })
+                error(ref g, 0, "%s can be at most 256", List<string> { clpCurOptionName(g.clp) })
                 g.defOutput.scaleColors = 256
             }
         } else if opt == LossyOpt {
             if g.clp.haveVal && g.clp.val.i < 0 {
-                error(ref g, 0, "%s must be nonnegative", read List<string> { clpCurOptionName(read g.clp) })
+                error(ref g, 0, "%s must be nonnegative", List<string> { clpCurOptionName(g.clp) })
             } else if g.clp.haveVal {
                 g.gifWriteInfo.loss = g.clp.val.i
             } else {
@@ -2434,13 +2434,13 @@ int gifsicleMain(ref Gt g) {
             var arg = g.clp.vstr.clone()
             int fa = 0
             if arg.startsWith("#") {
-                fa = frameArgument(ref g, read arg)
+                fa = frameArgument(ref g, arg)
             }
             if fa < 0 {
                 badOption = true
             } else if fa == 0 {
                 inputDone(ref g)
-                inputStream(ref g, read arg)
+                inputStream(ref g, arg)
             }
         } else if opt == ClpDone {
             break

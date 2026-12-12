@@ -99,7 +99,7 @@ Writer newWriter(read Kc kc, read CompressInfo? gcinfo) {
     }
     return Writer {
         v = List<byte>(), gcinfo = info, globalSize = 0, localSize = 0, errors = false, cleared = false,
-        codeTable = newCodeTable(read info, kc),
+        codeTable = newCodeTable(info, kc),
     }
 }
 
@@ -236,10 +236,10 @@ void gfcLossyInit(read Kc kc, ref CodeTable gfc, read Colormap gfcm, read Image 
     if !has || isLocal {
         var kcs = List<Kcolor>.repeat(kcolor(0, 0, 0), 256)
         for i in 0..ncol {
-            kcs[i] = kcMakegfcg(read kc, gfcm.col[i])
+            kcs[i] = kcMakegfcg(kc, gfcm.col[i])
         }
         for i in ncol..256 {
-            kcs[i] = kcMake8g(read kc, 0, 0, 0)
+            kcs[i] = kcMake8g(kc, 0, 0, 0)
         }
         if isLocal {
             gfc.localKcs = kcs
@@ -262,7 +262,7 @@ void gfcLossyInit(read Kc kc, ref CodeTable gfc, read Colormap gfcm, read Image 
     }
     for i in 0..256 {
         for j in 0..i {
-            uint d = kcDistance(gfcKc(read gfc, i), gfcKc(read gfc, j))
+            uint d = kcDistance(gfcKc(gfc, i), gfcKc(gfc, j))
             gfc.kcdiff[(i << 8) | j] = d
             gfc.kcdiff[(j << 8) | i] = d
         }
@@ -294,7 +294,7 @@ bool gfcLossyCandidate(ref CodeTable gfc, read Image gfi, nint n, nint ch, byte 
     // exact match
     if expected == actual {
         gfc.diffaccum[ch] = gfc.diffaccum[n]
-        gfc.error[ch] = diffusedDifference(read gfc, expected, expected, gfc.error[n])
+        gfc.error[ch] = diffusedDifference(gfc, expected, expected, gfc.error[n])
         return true
     }
     // transparency never matches
@@ -307,12 +307,12 @@ bool gfcLossyCandidate(ref CodeTable gfc, read Image gfi, nint n, nint ch, byte 
         return false
     }
     // check accumulated loss
-    if !wkcIszero(gfc.error[n]) && kcDistance(kcAdjust(gfcKc(read gfc, (nint)expected), gfc.error[n]), gfcKc(read gfc, (nint)actual)) > gfc.maxLoss {
+    if !wkcIszero(gfc.error[n]) && kcDistance(kcAdjust(gfcKc(gfc, (nint)expected), gfc.error[n]), gfcKc(gfc, (nint)actual)) > gfc.maxLoss {
         return false
     }
     // success
     gfc.diffaccum[ch] = gfc.diffaccum[n].wrappingAdd((ulong)diff)
-    gfc.error[ch] = diffusedDifference(read gfc, expected, actual, gfc.error[n])
+    gfc.error[ch] = diffusedDifference(gfc, expected, actual, gfc.error[n])
     return true
 }
 
@@ -324,7 +324,7 @@ int gfcLookupLossy(ref CodeTable gfc, read Image gfi, uint pos) {
     }
 
     // initialize with first node
-    int best = gfcLookup(read gfc, -1, gfcPixel(read gfc, gfi, pos))
+    int best = gfcLookup(gfc, -1, gfcPixel(gfc, gfi, pos))
     nint b = (nint)best
     gfc.diffaccum[b] = 0
     gfc.error[b] = wkcZero()
@@ -355,7 +355,7 @@ int gfcLookupLossy(ref CodeTable gfc, read Image gfi, uint pos) {
             gfc.error[n] = wkcZero()
         }
 
-        byte expected = gfcPixel(read gfc, gfi, tpos)
+        byte expected = gfcPixel(gfc, gfi, tpos)
 
         // consider all children
         if gfc.type[n & NodeMask] == TableType {
@@ -387,12 +387,12 @@ const uint RunEwmaScale = 19
 const uint RunInvThresh = 174
 
 void writeCompressedData(ref Gt g, nint gfs, nint gfi, int minCodeBits, ref Writer grr) {
-    nint gfcm = imageColormap(read g, gfs, gfi)
+    nint gfcm = imageColormap(g, gfs, gfi)
     if gfcm == None {
         var none = noColormap()
-        writeCompressedImage(read g.kc, read none, read g.images[gfi], minCodeBits, ref grr)
+        writeCompressedImage(g.kc, none, g.images[gfi], minCodeBits, ref grr)
     } else {
-        writeCompressedImage(read g.kc, read g.colormaps[gfcm], read g.images[gfi], minCodeBits, ref grr)
+        writeCompressedImage(g.kc, g.colormaps[gfcm], g.images[gfi], minCodeBits, ref grr)
     }
 }
 
@@ -431,7 +431,7 @@ void writeCompressedImage(read Kc kc, read Colormap gfcm, read Image gfi, int mi
     grr.codeTable.maxpos = (uint)gfi.width * (uint)gfi.height
     grr.cleared = false
     if grr.codeTable.maxLoss > 0 {
-        gfcLossyInit(read kc, ref grr.codeTable, read gfcm, read gfi)
+        gfcLossyInit(kc, ref grr.codeTable, gfcm, gfi)
     }
 
     outputCode = grr.codeTable.clearCode
@@ -445,7 +445,7 @@ void writeCompressedImage(read Kc kc, read Colormap gfcm, read Image gfi, int mi
         if bufpos + 32 >= bufcap {
             uint ncap = bufcap * 2 + (24 << 3)
             var nbuf = List<byte>.repeat(0, (nint)(ncap >> 3))
-            nbuf[0..buf.length()].copyFrom(read buf)
+            nbuf[0..buf.length()].copyFrom(buf)
             buf = nbuf
             bufcap = ncap
         }
@@ -476,8 +476,8 @@ void writeCompressedImage(read Kc kc, read Colormap gfcm, read Image gfi, int mi
             clearPos = 0
             clearBufpos = 0
             if grr.codeTable.maxLoss == 0 {
-                imageline = gifImageline(read gfi, pos)
-                lineEndpos = gifLineEndpos(read gfi, pos)
+                imageline = gifImageline(gfi, pos)
+                lineEndpos = gifLineEndpos(gfi, pos)
             }
         } else if outputCode == grr.codeTable.clearCode + 1 {
             break
@@ -490,7 +490,7 @@ void writeCompressedImage(read Kc kc, read Colormap gfcm, read Image gfi, int mi
 
         // Find the next code to output.
         if grr.codeTable.maxLoss > 0 {
-            workNode = gfcLookupLossy(ref grr.codeTable, read gfi, pos)
+            workNode = gfcLookupLossy(ref grr.codeTable, gfi, pos)
             if workNode >= 0 {
                 run = grr.codeTable.length[(nint)workNode & NodeMask]
             } else {
@@ -498,14 +498,14 @@ void writeCompressedImage(read Kc kc, read Colormap gfcm, read Image gfi, int mi
             }
             pos += run
             if pos < imageEndpos && nextCode < GifMaxCode {
-                suffix = gfcPixel(read grr.codeTable, read gfi, pos)
+                suffix = gfcPixel(grr.codeTable, gfi, pos)
             }
         } else {
             workNode = -1
             run = 0
             while pos < imageEndpos {
                 if pos == lineEndpos {
-                    imageline = gifImageline(read gfi, pos)
+                    imageline = gifImageline(gfi, pos)
                     lineEndpos += (uint)gfi.width
                 }
                 suffix = gfi.data[imageline]
@@ -513,7 +513,7 @@ void writeCompressedImage(read Kc kc, read Colormap gfcm, read Image gfi, int mi
                     // should not happen unless GIF_WRITE_CAREFUL_MIN_CODE_BITS
                     suffix = 0
                 }
-                int nextNode = gfcLookup(read grr.codeTable, workNode, suffix)
+                int nextNode = gfcLookup(grr.codeTable, workNode, suffix)
                 if nextNode < 0 {
                     break
                 }
@@ -655,15 +655,15 @@ bool gifFullCompressImage(ref Gt g, nint gfs, nint gfi, read CompressInfo? gcinf
     if gcinfo is not null {
         flags = gcinfo.flags
     }
-    int globalSize = getColorTableSize(read g, gfs, None, flags)
-    nint gfcm = imageColormap(read g, gfs, gfi)
+    int globalSize = getColorTableSize(g, gfs, None, flags)
+    nint gfcm = imageColormap(g, gfs, gfi)
     // The image is taken out of the program's state while it is compressed, and put back after.
     var image = g.images[gfi].replace(emptyImage())
     if gfcm == None {
         var none = noColormap()
-        compressFrame(ref image, read none, globalSize, read g.kc, gcinfo)
+        compressFrame(ref image, none, globalSize, g.kc, gcinfo)
     } else {
-        compressFrame(ref image, read g.colormaps[gfcm], globalSize, read g.kc, gcinfo)
+        compressFrame(ref image, g.colormaps[gfcm], globalSize, g.kc, gcinfo)
     }
     g.images[gfi] = image
     return true
@@ -672,18 +672,18 @@ bool gifFullCompressImage(ref Gt g, nint gfs, nint gfi, read CompressInfo? gcinf
 // Compresses `image`, which may be out of the program's state. `gfcm` is its colormap (see
 // `gfcLossyInit`), and `globalSize` the size of the stream's global color table as it is written.
 void compressFrame(ref Image image, read Colormap gfcm, int globalSize, read Kc kc, read CompressInfo? gcinfo) {
-    var grr = newWriter(read kc, gcinfo)
+    var grr = newWriter(kc, gcinfo)
     grr.globalSize = globalSize
     grr.localSize = 0
     if image.local != None {
         grr.localSize = colorTableSize(gfcm.ncol, image.transparent, grr.gcinfo.flags)
     }
-    int minCodeBits = calculateMinCodeBits(read image, read grr)
-    writeCompressedImage(read kc, read gfcm, read image, minCodeBits, ref grr)
+    int minCodeBits = calculateMinCodeBits(image, grr)
+    writeCompressedImage(kc, gfcm, image, minCodeBits, ref grr)
     saveCompressionResult(ref image, ref grr, true)
     if (grr.gcinfo.flags & (GifWriteOptimize | GifWriteEagerClear)) == GifWriteOptimize && grr.cleared {
         grr.gcinfo.flags |= GifWriteEagerClear | GifWriteShrink
-        writeCompressedImage(read kc, read gfcm, read image, minCodeBits, ref grr)
+        writeCompressedImage(kc, gfcm, image, minCodeBits, ref grr)
         saveCompressionResult(ref image, ref grr, true)
     }
 }
@@ -757,7 +757,7 @@ void writeColorTable(read Colormap gfcm, int totalcol, ref Writer grr) {
 
 void writeImage(ref Gt g, nint gfs, nint gfi, ref Writer grr) {
     int packed = 0
-    grr.localSize = getColorTableSize(read g, gfs, gfi, grr.gcinfo.flags)
+    grr.localSize = getColorTableSize(g, gfs, gfi, grr.gcinfo.flags)
 
     gifPutByte(ref grr, 0x2C)
     gifPutUnsigned(ref grr, (int)g.images[gfi].left)
@@ -779,17 +779,17 @@ void writeImage(ref Gt g, nint gfs, nint gfi, ref Writer grr) {
     gifPutByte(ref grr, packed)
 
     if grr.localSize > 0 {
-        writeColorTable(read g.colormaps[g.images[gfi].local], grr.localSize, ref grr)
+        writeColorTable(g.colormaps[g.images[gfi].local], grr.localSize, ref grr)
     }
 
     // calculate min_code_bits here (because calculation may involve recompression, if
     // GIF_WRITE_CAREFUL_MIN_CODE_SIZE is true)
-    int minCodeBits = calculateMinCodeBits(read g.images[gfi], read grr)
+    int minCodeBits = calculateMinCodeBits(g.images[gfi], grr)
 
     // use existing compressed data if it exists.
     if g.images[gfi].hasCompressed &&
         ((grr.gcinfo.flags & GifWriteCarefulMinCodeSize) == 0 || (int)g.images[gfi].compressed[0] == minCodeBits) {
-        grr.v.addAll(read g.images[gfi].compressed)
+        grr.v.addAll(g.images[gfi].compressed)
     } else if !g.images[gfi].hasImg {
         _ = gifUncompressImage(ref g, gfs, gfi)
         writeCompressedData(ref g, gfs, gfi, minCodeBits, ref grr)
@@ -802,7 +802,7 @@ void writeImage(ref Gt g, nint gfs, nint gfi, ref Writer grr) {
 void writeLogicalScreenDescriptor(ref Gt g, nint gfs, ref Writer grr) {
     // high resolution colors
     int packed = 0x70
-    grr.globalSize = getColorTableSize(read g, gfs, None, grr.gcinfo.flags)
+    grr.globalSize = getColorTableSize(g, gfs, None, grr.gcinfo.flags)
     gifCalculateScreenSize(ref g, gfs, false)
     gifPutUnsigned(ref grr, (int)g.streams[gfs].screenWidth)
     gifPutUnsigned(ref grr, (int)g.streams[gfs].screenHeight)
@@ -823,7 +823,7 @@ void writeLogicalScreenDescriptor(ref Gt g, nint gfs, ref Writer grr) {
     // no aspect ratio information
     gifPutByte(ref grr, 0)
     if grr.globalSize > 0 {
-        writeColorTable(read g.colormaps[g.streams[gfs].global], grr.globalSize, ref grr)
+        writeColorTable(g.colormaps[g.streams[gfs].global], grr.globalSize, ref grr)
     }
 }
 
@@ -862,11 +862,11 @@ void writeGenericExtension(read Extension gfex, ref Writer grr) {
     gifPutByte(ref grr, gfex.kind)
     if gfex.kind == GifExApp {
         gifPutByte(ref grr, (int)GifExAppIdSize)
-        grr.v.addAll(read gfex.appname)
+        grr.v.addAll(gfex.appname)
     }
     nint length = gfex.data.length()
     if gfex.packetized {
-        grr.v.addAll(read gfex.data)
+        grr.v.addAll(gfex.data)
     } else {
         nint pos = 0
         while pos + 255 < length {
@@ -886,7 +886,7 @@ void writeGenericExtension(read Extension gfex, ref Writer grr) {
 // kept in `failed`.
 void spill(ref Writer grr, ref StreamWriter out, ref IoError? failed) {
     if failed is null && grr.v.length() > 0 {
-        match out.writeBytes(read grr.v) {
+        match out.writeBytes(grr.v) {
             Ok => {}
             Error(cause) => failed = cause
         }
@@ -933,7 +933,7 @@ void writeGif(ref Gt g, nint gfs, ref Writer grr, ref StreamWriter out, ref IoEr
 
 // The GIF into `out`, as gifsicle writes it to a file: the first error the stream gave, if any.
 IoError? gifFullWriteFile(ref Gt g, nint gfs, read CompressInfo? gcinfo, ref StreamWriter out) {
-    var grr = newWriter(read g.kc, gcinfo)
+    var grr = newWriter(g.kc, gcinfo)
     IoError? failed = null
     writeGif(ref g, gfs, ref grr, ref out, ref failed)
     return failed
@@ -944,7 +944,7 @@ void gifIncrementalWriteImage(ref Gt g, ref Writer grr, nint gfs, nint gfi) {
         writeGenericExtension(gfex, ref grr)
     }
     if g.images[gfi].transparent != -1 || g.images[gfi].disposal != 0 || g.images[gfi].delay != 0 {
-        writeGraphicControlExtension(read g.images[gfi], ref grr)
+        writeGraphicControlExtension(g.images[gfi], ref grr)
     }
     writeImage(ref g, gfs, gfi, ref grr)
 }

@@ -67,7 +67,7 @@ long cRandom(ref CRandom rs) {
 // ---- COLORMAP FUNCTIONS return a palette (a vector of Gif_Colors). The pixel fields are
 // undefined; the haspixel fields are all 0. ----
 
-struct AdaptiveSlot : Copyable {
+struct AdaptiveSlot : ICopyable {
     int first
     int size
     uint pixel
@@ -83,7 +83,7 @@ void kchistSortSlice(ref Kchist kch, int first, int size, int k) {
         perm[i] = (int)i
         key[i] = (long)kch.h[at + i].ka.a[k]
     }
-    sortPerm(ref perm, 0, n, read key)
+    sortPerm(ref perm, 0, n, key)
     var sorted = List<KchistItem>.withCapacity(n)
     for i in 0..n {
         sorted.add(kch.h[at + (nint)perm[i]])
@@ -107,7 +107,7 @@ nint colormapMedianCut(ref Gt g, ref Kchist kch, ref OutputData od) {
         if kch.n == 1 {
             word = "color"
         }
-        warning(ref g, 1, "trivial adaptive palette (only %d %s in source)", read List<string> { $"{kch.n}".toString(), word })
+        warning(ref g, 1, "trivial adaptive palette (only %d %s in source)", List<string> { $"{kch.n}".toString(), word })
     }
     if adaptSize >= kch.n {
         adaptSize = kch.n
@@ -211,7 +211,7 @@ nint colormapMedianCut(ref Gt g, ref Kchist kch, ref OutputData od) {
             }
         }
         var kc = kcolor((int)(px[0] / (double)pixel), (int)(px[1] / (double)pixel), (int)(px[2] / (double)pixel))
-        g.colormaps[gfcm].col[i] = kcTogfcg(read g.kc, kc)
+        g.colormaps[gfcm].col[i] = kcTogfcg(g.kc, kc)
     }
 
     g.colormaps[gfcm].ncol = nadapt
@@ -236,7 +236,7 @@ Kcdiversity kcdiversityInit(ref Kchist kch, bool dodither) {
         perm[i] = (int)i
         key[i] = -(long)kch.h[i].count
     }
-    sortPerm(ref perm, 0, n, read key)
+    sortPerm(ref perm, 0, n, key)
     var sorted = List<KchistItem>.withCapacity(n)
     for i in 0..n {
         sorted.add(kch.h[(nint)perm[i]])
@@ -381,7 +381,7 @@ nint colormapDiversity(ref Gt g, ref Kchist kch, read OutputData od, bool blend0
     // implementation of that algorithm by John Bradley and Tom Lane.
 
     if adaptSize > kch.n && od.colormapFixed == None {
-        warning(ref g, 1, "trivial adaptive palette (only %d colors in source)", read List<string> { $"{kch.n}".toString() })
+        warning(ref g, 1, "trivial adaptive palette (only %d colors in source)", List<string> { $"{kch.n}".toString() })
     }
     if adaptSize > kch.n {
         adaptSize = kch.n
@@ -411,10 +411,10 @@ nint colormapDiversity(ref Gt g, ref Kchist kch, read OutputData od, bool blend0
         // 2.1. choose the color to be added
         if nadapt == 0 || (nadapt >= 10 && nadapt % 2 == 0) {
             // 2.1a. want most popular unchosen color
-            chosen = kcdiversityFindPopular(read div, read kch)
+            chosen = kcdiversityFindPopular(div, kch)
         } else if od.ditherType == DitherNone {
             // 2.1b. choose based on diversity from unchosen colors
-            chosen = kcdiversityFindDiverse(read div, read kch, 0.0)
+            chosen = kcdiversityFindDiverse(div, kch, 0.0)
         } else {
             // 2.1c. choose based on diversity from unchosen colors, but allow dithered
             // combinations to stand in for colors, particularly early on in the color finding
@@ -422,9 +422,9 @@ nint colormapDiversity(ref Gt g, ref Kchist kch, read OutputData od, bool blend0
             // `pow(0.25, y)` is `exp2(y * -2)` as clang builds it.
             double y = 1.0 + (double)(nadapt - 1) / 3.0
             double ditherweight = 0.05 + (y * -2.0).exp2()
-            chosen = kcdiversityFindDiverse(read div, read kch, ditherweight)
+            chosen = kcdiversityFindDiverse(div, kch, ditherweight)
         }
-        _ = kcdiversityChoose(ref div, read kch, chosen, od.ditherType != DitherNone && nadapt > 0 && nadapt < 64)
+        _ = kcdiversityChoose(ref div, kch, chosen, od.ditherType != DitherNone && nadapt > 0 && nadapt < 64)
     }
 
     // 3. make the new palette by choosing one color from each slot.
@@ -433,18 +433,18 @@ nint colormapDiversity(ref Gt g, ref Kchist kch, read OutputData od, bool blend0
     }
 
     for nadapt in 0..(nint)div.nchosen {
-        g.colormaps[gfcm].col[nadapt] = kcTogfcg(read g.kc, kacK(kch.h[(nint)div.chosen[nadapt]].ka))
+        g.colormaps[gfcm].col[nadapt] = kcTogfcg(g.kc, kacK(kch.h[(nint)div.chosen[nadapt]].ka))
     }
     g.colormaps[gfcm].ncol = div.nchosen
     return gfcm
 }
 
 nint colormapBlendDiversity(ref Gt g, ref Kchist kch, ref OutputData od) {
-    return colormapDiversity(ref g, ref kch, read od, true)
+    return colormapDiversity(ref g, ref kch, od, true)
 }
 
 nint colormapFlatDiversity(ref Gt g, ref Kchist kch, ref OutputData od) {
-    return colormapDiversity(ref g, ref kch, read od, false)
+    return colormapDiversity(ref g, ref kch, od, false)
 }
 
 // ---- mapping an image to a new colormap ----
@@ -458,7 +458,7 @@ void colormapImagePosterize(ref Gt g, read Image gfi, ref List<byte> newData, re
     // find closest colors in new colormap
     for i in 0..ncol {
         var c = oldCm.col[i]
-        int p = kd3Closest8g(read g.kc, ref kd3, (int)c.red, (int)c.green, (int)c.blue)
+        int p = kd3Closest8g(g.kc, ref kd3, (int)c.red, (int)c.green, (int)c.blue)
         map[i] = p
         oldCm.col[i].pixel = p.wrappingToUint()
         oldCm.col[i].haspixel = 1
@@ -506,13 +506,13 @@ List<int> makeRandomValues(ref CRandom rs) {
 List<Kcolor> ditherOldKcs(ref Gt g, ref Colormap oldCm, ref Kd3Tree kd3) {
     var oldKc = List<Kcolor>.repeat(kcolor(0, 0, 0), oldCm.col.length())
     for i in 0..(nint)oldCm.ncol {
-        oldKc[i] = kd3Makegfcg(read g.kc, read kd3, oldCm.col[i])
+        oldKc[i] = kd3Makegfcg(g.kc, kd3, oldCm.col[i])
         uint dist = 0
         oldCm.col[i].pixel = kd3ClosestTransformed(ref kd3, oldKc[i], ref dist).wrappingToUint()
         oldCm.col[i].haspixel = 1
     }
     for i in (nint)oldCm.ncol..256 {
-        oldKc[i] = kd3Make8g(read g.kc, read kd3, 0, 0, 0)
+        oldKc[i] = kd3Make8g(g.kc, kd3, 0, 0, 0)
         oldCm.col[i].pixel = 0
         oldCm.col[i].haspixel = 1
     }
@@ -706,7 +706,7 @@ void colormapImageAtkinson(ref Gt g, read Image gfi, ref List<byte> allNewData, 
 
 // ---- ordered dithering ----
 
-struct OdselectPlanitem : Copyable {
+struct OdselectPlanitem : ICopyable {
     byte plan
     int frac
 }
@@ -889,7 +889,7 @@ void limitOrderedDitherPlan(ref List<byte> plan, nint at, int nplan, int nc0, Kc
         }
     }
 
-    planFromCplan(ref plan, at, nplan, read bestcp, nbestcp, KcWhole)
+    planFromCplan(ref plan, at, nplan, bestcp, nbestcp, KcWhole)
 }
 
 // sorts the plan by luminance, then by index (a total order: equal items are equal bytes, so any
@@ -915,7 +915,7 @@ void sortOrderedDitherPlan(ref List<byte> plan, nint at, int nplan, read List<in
 void setOrderedDitherPlan(ref Gt g, ref List<byte> plan, nint at, int nplan, int nc, ref Color gfc, ref Kd3Tree kd3,
         read List<int> lum) {
     var err = wkcZero()
-    var want = kd3Makegfcg(read g.kc, read kd3, gfc)
+    var want = kd3Makegfcg(g.kc, kd3, gfc)
     var cur = kcolor(0, 0, 0)
 
     for i in 0..(nint)nplan {
@@ -940,7 +940,7 @@ void setOrderedDitherPlan(ref Gt g, ref List<byte> plan, nint at, int nplan, int
             }
         }
         if ncp > nc {
-            limitOrderedDitherPlan(ref plan, at, nplan, nc, want, read kd3)
+            limitOrderedDitherPlan(ref plan, at, nplan, nc, want, kd3)
         }
     }
 
@@ -997,7 +997,7 @@ void colormapImageOrdered(ref Gt g, read Image gfi, ref List<byte> allNewData, r
                 thisplan = (nint)d << (nint)nplans
                 if oldCm.col[(nint)d].haspixel == 0 {
                     var gfc = oldCm.col[(nint)d]
-                    setOrderedDitherPlan(ref g, ref plan, thisplan, 1 << nplans, (int)matrix[3], ref gfc, ref kd3, read lum)
+                    setOrderedDitherPlan(ref g, ref plan, thisplan, 1 << nplans, (int)matrix[3], ref gfc, ref kd3, lum)
                     oldCm.col[(nint)d] = gfc
                 }
                 i = (nint)matrix[4 + ((x + (nint)gfi.left) & (nint)(mw - 1)) + (((y + (nint)gfi.top) & (nint)(mh - 1)) << (nint)mws)]
@@ -1005,7 +1005,7 @@ void colormapImageOrdered(ref Gt g, read Image gfi, ref List<byte> allNewData, r
                 thisplan = (nint)nplan * (nint)d
                 if oldCm.col[(nint)d].haspixel == 0 {
                     var gfc = oldCm.col[(nint)d]
-                    setOrderedDitherPlan(ref g, ref plan, thisplan, nplan, (int)matrix[3], ref gfc, ref kd3, read lum)
+                    setOrderedDitherPlan(ref g, ref plan, thisplan, nplan, (int)matrix[3], ref gfc, ref kd3, lum)
                     oldCm.col[(nint)d] = gfc
                 }
                 i = (nint)matrix[4 + (x + (nint)gfi.left) % (nint)mw + ((y + (nint)gfi.top) % (nint)mh) * (nint)mw]
@@ -1022,7 +1022,7 @@ void dither(ref Gt g, read Image gfi, ref List<byte> newData, ref Colormap oldCm
     if od.ditherType == DitherDefault || od.ditherType == DitherFloydSteinberg {
         colormapImageFloydSteinberg(ref g, gfi, ref newData, ref oldCm, ref kd3, ref histogram)
     } else if od.ditherType == DitherOrdered || od.ditherType == DitherOrderedNew {
-        colormapImageOrdered(ref g, gfi, ref newData, ref oldCm, ref kd3, ref histogram, read od.ditherData)
+        colormapImageOrdered(ref g, gfi, ref newData, ref oldCm, ref kd3, ref histogram, od.ditherData)
     } else if od.ditherType == DitherAtkinson {
         colormapImageAtkinson(ref g, gfi, ref newData, ref oldCm, ref kd3, ref histogram)
     } else {
@@ -1132,7 +1132,7 @@ void colormapStream(ref Gt g, nint gfs, nint newCmAt, ref OutputData od, bool al
     } else if od.colormapGammaType == KcGammaOklab {
         transform = Kd3Oklab
     }
-    kd3InitBuild(read g.kc, ref kd3, transform, read g.colormaps[newCmAt])
+    kd3InitBuild(g.kc, ref kd3, transform, g.colormaps[newCmAt])
 
     for imagei in 0..g.streams[gfs].images.length() {
         nint gfi = g.streams[gfs].images[imagei]
@@ -1163,8 +1163,8 @@ void colormapStream(ref Gt g, nint gfs, nint newCmAt, ref OutputData od, bool al
                 for j in 0..256 {
                     histogram[j] = 0
                 }
-                dither(ref g, read image, ref newData, ref oldCm, ref kd3, ref histogram, read od)
-                if !tryAssignTransparency(ref image, read oldCm, ref newData, ref newCm, ref newNcol, ref kd3, read histogram) {
+                dither(ref g, image, ref newData, ref oldCm, ref kd3, ref histogram, od)
+                if !tryAssignTransparency(ref image, oldCm, ref newData, ref newCm, ref newNcol, ref kd3, histogram) {
                     break
                 }
             }
@@ -1210,7 +1210,7 @@ void colormapStream(ref Gt g, nint gfs, nint newCmAt, ref OutputData od, bool al
             g.streams[gfs].global = newCmAt
             g.colormaps[newCmAt].ncol = newNcol
             var info = g.gifWriteInfo
-            _ = gifFullCompressImage(ref g, gfs, gfi, read info)
+            _ = gifFullCompressImage(ref g, gfs, gfi, info)
             g.colormaps[newCmAt].ncol = oldNcol
             g.streams[gfs].global = oldGlobal
             gifReleaseUncompressedImage(ref g, gfi)
@@ -1231,7 +1231,7 @@ void colormapStream(ref Gt g, nint gfs, nint newCmAt, ref OutputData od, bool al
     }
     if (nimages == 0 || firstTransparent < 0) && global != None && g.streams[gfs].background < g.colormaps[global].ncol {
         var c = g.colormaps[global].col[(nint)g.streams[gfs].background]
-        int bg = kd3Closest8g(read g.kc, ref kd3, (int)c.red, (int)c.green, (int)c.blue)
+        int bg = kd3Closest8g(g.kc, ref kd3, (int)c.red, (int)c.green, (int)c.blue)
         g.streams[gfs].background = bg
         g.colormaps[newCmAt].col[(nint)bg].pixel = g.colormaps[newCmAt].col[(nint)bg].pixel.wrappingAdd(1)
     } else if nimages > 0 && firstTransparent >= 0 {
@@ -1279,7 +1279,7 @@ void colormapStream(ref Gt g, nint gfs, nint newCmAt, ref OutputData od, bool al
             perm[j] = (int)j
             key[j] = -(long)g.colormaps[copy].col[j].pixel
         }
-        sortPerm(ref perm, 0, ncol, read key)
+        sortPerm(ref perm, 0, ncol, key)
         var sorted = List<Color>.withCapacity(ncol)
         for j in 0..ncol {
             sorted.add(g.colormaps[copy].col[(nint)perm[j]])
@@ -1323,7 +1323,7 @@ void colormapStream(ref Gt g, nint gfs, nint newCmAt, ref OutputData od, bool al
 
             if onlyCompressed {
                 var info = g.gifWriteInfo
-                _ = gifFullCompressImage(ref g, gfs, gfi, read info)
+                _ = gifFullCompressImage(ref g, gfs, gfi, info)
                 gifReleaseUncompressedImage(ref g, gfi)
             }
         }
@@ -1445,7 +1445,7 @@ const byte[] DitherMatrixDiagonal45x8 = {
 
 // ---- matrices made for a size: halftones ----
 
-struct HalftonePixel : Copyable {
+struct HalftonePixel : ICopyable {
     int x
     int y
     double distance
@@ -1494,7 +1494,7 @@ void sortHalftonePixels(ref List<HalftonePixel> hp) {
         perm[i] = (int)i
         key[i] = doubleOrderKey(hp[i].angle)
     }
-    sortPerm(ref perm, 0, n, read key)
+    sortPerm(ref perm, 0, n, key)
     var rank = List<long>.repeat(0, n)
     long r = 0
     for i in 0..n {
@@ -1507,7 +1507,7 @@ void sortHalftonePixels(ref List<HalftonePixel> hp) {
         perm[i] = (int)i
         key[i] = ((long)(hp[i].distance * 4.0) << 20) | rank[i]
     }
-    sortPermNoTies(ref perm, 0, n, read key)
+    sortPermNoTies(ref perm, 0, n, key)
     var sorted = List<HalftonePixel>.withCapacity(n)
     for i in 0..n {
         sorted.add(hp[(nint)perm[i]])
@@ -1542,7 +1542,7 @@ List<byte> makeHalftoneMatrixSquare(int w, int h, int nc) {
         halftonePixelCombine(ref hp[i], (double)(w - 1) / 2.0, (double)(h - 1) / 2.0)
     }
     sortHalftonePixels(ref hp)
-    return halftonePixelMatrix(read hp, w, h, nc)
+    return halftonePixelMatrix(hp, w, h, nc)
 }
 
 List<byte> makeHalftoneMatrixTriangular(int w, int h, int nc) {
@@ -1557,7 +1557,7 @@ List<byte> makeHalftoneMatrixTriangular(int w, int h, int nc) {
         halftonePixelCombine(ref hp[i], fw - 0.5, fh - 0.5)
     }
     sortHalftonePixels(ref hp)
-    return halftonePixelMatrix(read hp, w, h, nc)
+    return halftonePixelMatrix(hp, w, h, nc)
 }
 
 // ---- --dither ----
@@ -1634,15 +1634,15 @@ int setDitherType(ref OutputData od, read string fullName) {
     } else if name == "atkinson".asBytes() || name == "at".asBytes() {
         od.ditherType = DitherAtkinson
     } else if name == "o3".asBytes() || name == "o3x3".asBytes() || (name == "o".asBytes() && nparm >= 1 && parm[0] == 3) {
-        setDitherMatrix(ref od, read DitherMatrixO3x3)
+        setDitherMatrix(ref od, DitherMatrixO3x3)
     } else if name == "o4".asBytes() || name == "o4x4".asBytes() || (name == "o".asBytes() && nparm >= 1 && parm[0] == 4) {
-        setDitherMatrix(ref od, read DitherMatrixO4x4)
+        setDitherMatrix(ref od, DitherMatrixO4x4)
     } else if name == "o8".asBytes() || name == "o8x8".asBytes() || (name == "o".asBytes() && nparm >= 1 && parm[0] == 8) {
-        setDitherMatrix(ref od, read DitherMatrixO8x8)
+        setDitherMatrix(ref od, DitherMatrixO8x8)
     } else if name == "ro64".asBytes() || name == "ro64x64".asBytes() || name == "o".asBytes() || name == "ordered".asBytes() {
-        setDitherMatrix(ref od, read DitherMatrixRo64x64)
+        setDitherMatrix(ref od, DitherMatrixRo64x64)
     } else if name == "diag45".asBytes() || name == "diagonal".asBytes() {
-        setDitherMatrix(ref od, read DitherMatrixDiagonal45x8)
+        setDitherMatrix(ref od, DitherMatrixDiagonal45x8)
     } else if name == "halftone".asBytes() || name == "half".asBytes() || name == "trihalftone".asBytes() || name == "trihalf".asBytes() {
         int size = 6
         if nparm >= 1 && parm[0] > 0 {

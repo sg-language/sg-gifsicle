@@ -36,7 +36,7 @@ OptData newOptData() {
     }
 }
 
-struct OptBounds : Copyable {
+struct OptBounds : ICopyable {
     int left
     int top
     int width
@@ -425,7 +425,7 @@ void applyFrame(ref Gt g, read Optimizer o, ref List<uint> dst, nint gfs, nint g
     if colormap == None {
         colormap = o.inGlobalMap
     }
-    var ob = imageBounds(o, read g.images[gfi])
+    var ob = imageBounds(o, g.images[gfi])
     if !g.images[gfi].hasImg {
         wasCompressed = true
         _ = gifUncompressImage(ref g, gfs, gfi)
@@ -508,13 +508,13 @@ void findDifferenceBounds(read Optimizer o, ref OptData bounds, read Image gfi, 
     }
     nint sw = (nint)o.screenWidth
     while tp < o.screenHeight {
-        if !rowsEqual(read o.lastData, read o.thisData, sw * (nint)tp, sw) {
+        if !rowsEqual(o.lastData, o.thisData, sw * (nint)tp, sw) {
             break
         }
         tp += 1
     }
     while bt >= tp {
-        if !rowsEqual(read o.lastData, read o.thisData, sw * (nint)bt, sw) {
+        if !rowsEqual(o.lastData, o.thisData, sw * (nint)bt, sw) {
             break
         }
         bt -= 1
@@ -747,7 +747,7 @@ bool createSubimages(ref Gt g, ref Optimizer o, nint gfs, int optimizeFlags, boo
             if previousData.length() == 0 {
                 previousData = o.thisData.clone()
             } else {
-                previousData.copyFrom(read o.thisData)
+                previousData.copyFrom(o.thisData)
             }
         }
 
@@ -759,7 +759,7 @@ bool createSubimages(ref Gt g, ref Optimizer o, nint gfs, int optimizeFlags, boo
             nextDataValid = false
         } else {
             var data = o.thisData.replace(List<uint>())
-            applyFrame(ref g, read o, ref data, gfs, gfi, false, saveUncompressed)
+            applyFrame(ref g, o, ref data, gfs, gfi, false, saveUncompressed)
             o.thisData = data
         }
 
@@ -771,9 +771,9 @@ bool createSubimages(ref Gt g, ref Optimizer o, nint gfs, int optimizeFlags, boo
             subimage.disposal = (byte)GifDisposalAsis
             if o.imageIndex > 0 {
                 int lastDisposal = (int)g.images[lastGfi].disposal
-                findDifferenceBounds(read o, ref subimage, read g.images[gfi], lastDisposal == GifDisposalNone || lastDisposal == GifDisposalAsis)
+                findDifferenceBounds(o, ref subimage, g.images[gfi], lastDisposal == GifDisposalNone || lastDisposal == GifDisposalAsis)
             } else {
-                var ob = imageBounds(o, read g.images[gfi])
+                var ob = imageBounds(o, g.images[gfi])
                 subimage.left = ob.left
                 subimage.top = ob.top
                 subimage.width = ob.width
@@ -786,21 +786,21 @@ bool createSubimages(ref Gt g, ref Optimizer o, nint gfs, int optimizeFlags, boo
                 nint nextGfi = g.streams[gfs].images[(nint)o.imageIndex + 1]
                 bool expanded = false
                 var next = o.nextData.replace(List<uint>())
-                applyFrameDisposal(read o, ref next, read o.thisData, read previousData, read g.images[gfi])
+                applyFrameDisposal(o, ref next, o.thisData, previousData, g.images[gfi])
                 o.nextData = next
                 // If the next frame has PREVIOUS disposal, pixels blanked by this frame's disposal
                 // must stay blank even if the next frame covers them.
                 bool nextPrevious = (int)g.images[nextGfi].disposal == GifDisposalPrevious
                 if nextPrevious {
-                    expanded = expandDifferenceBounds(read o, ref subimage, read g.images[gfi])
+                    expanded = expandDifferenceBounds(o, ref subimage, g.images[gfi])
                 }
                 next = o.nextData.replace(List<uint>())
-                applyFrame(ref g, read o, ref next, gfs, nextGfi, false, saveUncompressed)
+                applyFrame(ref g, o, ref next, gfs, nextGfi, false, saveUncompressed)
                 o.nextData = next
                 nextDataValid = true
                 // expand border as necessary
                 if !nextPrevious {
-                    expanded = expandDifferenceBounds(read o, ref subimage, read g.images[gfi])
+                    expanded = expandDifferenceBounds(o, ref subimage, g.images[gfi])
                 }
                 if expanded {
                     subimage.disposal = (byte)GifDisposalBackground
@@ -817,7 +817,7 @@ bool createSubimages(ref Gt g, ref Optimizer o, nint gfs, int optimizeFlags, boo
             if o.imageIndex == 0 && o.background == Transp {
                 useTransparency = 2
             }
-            getUsedColors(read o, allNcol, ref subimage, useTransparency)
+            getUsedColors(o, allNcol, ref subimage, useTransparency)
             // A frame would require more than 256 colors: try to recover by redoing the previous
             // frame's optimized disposal.
             if subimage.requiredColorCount > 256 {
@@ -828,19 +828,19 @@ bool createSubimages(ref Gt g, ref Optimizer o, nint gfs, int optimizeFlags, boo
                         (int)g.optData[lastIndex].disposal != lastDisposal {
                         g.optData[lastIndex].disposal = (byte)lastDisposal
                         if lastDisposal == GifDisposalBackground {
-                            var b = optBounds(read g.optData[lastIndex])
+                            var b = optBounds(g.optData[lastIndex])
                             var last = o.lastData.replace(List<uint>())
-                            eraseDataArea(read o, ref last, b)
+                            eraseDataArea(o, ref last, b)
                             o.lastData = last
                         } else {
-                            o.lastData.copyFrom(read previousLastData)
+                            o.lastData.copyFrom(previousLastData)
                         }
                         subimage.neededColors = List<byte>()
                         retry = true
                         continue
                     }
                 }
-                warning(ref g, 1, "frame #%d needs %d colors after optimization (256 is max)\n  (Leaving the animation unoptimized.)", read List<string> {
+                warning(ref g, 1, "frame #%d needs %d colors after optimization (256 is max)\n  (Leaving the animation unoptimized.)", List<string> {
                     $"{o.imageIndex}".toString(), $"{subimage.requiredColorCount}".toString(),
                 })
                 failed = true
@@ -861,23 +861,23 @@ bool createSubimages(ref Gt g, ref Optimizer o, nint gfs, int optimizeFlags, boo
             if previousLastData.length() == 0 {
                 previousLastData = o.lastData.clone()
             } else {
-                previousLastData.copyFrom(read o.lastData)
+                previousLastData.copyFrom(o.lastData)
             }
         }
 
         // Apply optimized disposal to last_data and unoptimized disposal to this_data.
-        var sub = optBounds(read g.optData[(nint)g.images[gfi].userData])
+        var sub = optBounds(g.optData[(nint)g.images[gfi].userData])
         var last = o.lastData.replace(List<uint>())
         if (int)g.optData[(nint)g.images[gfi].userData].disposal == GifDisposalBackground {
-            eraseDataArea(read o, ref last, sub)
+            eraseDataArea(o, ref last, sub)
         } else {
-            copyDataArea(read o, ref last, read o.thisData, sub)
+            copyDataArea(o, ref last, o.thisData, sub)
         }
         o.lastData = last
 
         if disposal == GifDisposalBackground {
             var cur = o.thisData.replace(List<uint>())
-            eraseDataArea(read o, ref cur, imageArea(read g.images[gfi]))
+            eraseDataArea(o, ref cur, imageArea(g.images[gfi]))
             o.thisData = cur
         } else if disposal == GifDisposalPrevious {
             var temp = previousData.replace(List<uint>())
@@ -939,7 +939,7 @@ void createOutGlobalMap(ref Gt g, ref Optimizer o, nint gfs, int optimizeFlags) 
 
     // set initial penalties for each color
     for k in read opts {
-        incrementPenalties(read o, allNcol, read g.optData[k], ref penalty, g.optData[k].activePenalty)
+        incrementPenalties(o, allNcol, g.optData[k], ref penalty, g.optData[k].activePenalty)
     }
     bool permutationChanged = true
 
@@ -948,7 +948,7 @@ void createOutGlobalMap(ref Gt g, ref Optimizer o, nint gfs, int optimizeFlags) 
     while curNcol != 0 {
         // sort permutation based on penalty
         if permutationChanged {
-            sortPermutationDown(ref permute, (nint)curNcol, read penalty)
+            sortPermutationDown(ref permute, (nint)curNcol, penalty)
         }
         permutationChanged = false
 
@@ -959,7 +959,7 @@ void createOutGlobalMap(ref Gt g, ref Optimizer o, nint gfs, int optimizeFlags) 
         // decrement penalties for colors that are out of the running
         for k in read opts {
             if g.optData[k].globalPenalty > 0 && g.optData[k].neededColors[(nint)removed] == Required {
-                incrementPenalties(read o, allNcol, read g.optData[k], ref penalty, -g.optData[k].activePenalty)
+                incrementPenalties(o, allNcol, g.optData[k], ref penalty, -g.optData[k].activePenalty)
                 g.optData[k].globalPenalty = 0
                 if curNcol > 256 {
                     g.optData[k].colormapPenalty = -1
@@ -977,7 +977,7 @@ void createOutGlobalMap(ref Gt g, ref Optimizer o, nint gfs, int optimizeFlags) 
             }
             for k in read opts {
                 g.optData[k].activePenalty = g.optData[k].globalPenalty
-                incrementPenalties(read o, allNcol, read g.optData[k], ref penalty, g.optData[k].globalPenalty)
+                incrementPenalties(o, allNcol, g.optData[k], ref penalty, g.optData[k].globalPenalty)
             }
             permutationChanged = true
         }
@@ -1010,7 +1010,7 @@ void createOutGlobalMap(ref Gt g, ref Optimizer o, nint gfs, int optimizeFlags) 
 
 // simple_frame_data: the data from the image into the frame data, nothing else.
 void simpleFrameData(ref Gt g, read Optimizer o, nint gfi, read List<byte> map) {
-    var ob = imageBounds(o, read g.images[gfi])
+    var ob = imageBounds(o, g.images[gfi])
     nint scanWidth = (nint)g.images[gfi].width
     nint sw = (nint)o.screenWidth
     var data = g.images[gfi].data.replace(List<byte>())
@@ -1027,13 +1027,13 @@ void simpleFrameData(ref Gt g, read Optimizer o, nint gfi, read List<byte> map) 
 // transp_frame_data: the frame data, using transparency to make runs where that may compress
 // better; the smallest of the versions tried is kept, compressed.
 void transpFrameData(ref Gt g, read Optimizer o, nint gfs, nint gfi, read List<byte> map, int optimizeFlags, ref CompressInfo gcinfo) {
-    var ob = imageBounds(o, read g.images[gfi])
+    var ob = imageBounds(o, g.images[gfi])
     int transparent = g.images[gfi].transparent
     byte tbyte = (byte)(transparent & 0xFF)
 
     // First, try w/o transparency.
     simpleFrameData(ref g, o, gfi, map)
-    _ = gifFullCompressImage(ref g, gfs, gfi, read gcinfo)
+    _ = gifFullCompressImage(ref g, gfs, gfi, gcinfo)
     gcinfo.flags |= GifWriteShrink
 
     var data = g.images[gfi].data.replace(List<byte>())
@@ -1086,10 +1086,10 @@ void transpFrameData(ref Gt g, read Optimizer o, nint gfs, nint gfi, read List<b
     g.images[gfi].data = data
 
     // Now, try compressed transparent version(s) and pick the best.
-    _ = gifFullCompressImage(ref g, gfs, gfi, read gcinfo)
+    _ = gifFullCompressImage(ref g, gfs, gfi, gcinfo)
     if haveT2 {
         gifSetUncompressedImage(ref g, gfi, t2Data, false)
-        _ = gifFullCompressImage(ref g, gfs, gfi, read gcinfo)
+        _ = gifFullCompressImage(ref g, gfs, gfi, gcinfo)
     }
     gifReleaseUncompressedImage(ref g, gfi)
     gcinfo.flags &= ~GifWriteShrink
@@ -1119,17 +1119,17 @@ void createNewImageData(ref Gt g, ref Optimizer o, nint gfs, int optimizeFlags) 
             if previousData.length() == 0 {
                 previousData = List<uint>.repeat(0, screenSize)
             }
-            copyDataArea(read o, ref previousData, read o.thisData, imageArea(read g.images[curGfi]))
+            copyDataArea(o, ref previousData, o.thisData, imageArea(g.images[curGfi]))
         }
 
         // set up this_data to be equal to the current image
         var cur = o.thisData.replace(List<uint>())
-        applyFrame(ref g, read o, ref cur, gfs, curGfi, false, false)
+        applyFrame(ref g, o, ref cur, gfs, curGfi, false, false)
         o.thisData = cur
 
         // save actual bounds and disposal from unoptimized version so we can apply the disposal
         // correctly next time through
-        var unoptArea = imageArea(read g.images[curGfi])
+        var unoptArea = imageArea(g.images[curGfi])
         int unoptDisposal = (int)g.images[curGfi].disposal
 
         // set bounds and disposal from optdata
@@ -1145,20 +1145,20 @@ void createNewImageData(ref Gt g, ref Optimizer o, nint gfs, int optimizeFlags) 
 
         // find the new image's colormap and then make new data
         var need = g.optData[optIndex].neededColors.replace(List<byte>())
-        var map = prepareColormap(ref g, read o, curGfi, read need)
+        var map = prepareColormap(ref g, o, curGfi, need)
         nint size = (nint)g.images[curGfi].width * (nint)g.images[curGfi].height
         gifSetUncompressedImage(ref g, curGfi, List<byte>.repeat(0, size), false)
 
         // don't use transparency on first frame
         if (optimizeFlags & GtOptMask) > 1 && o.imageIndex > 0 && g.images[curGfi].transparent >= 0 {
-            transpFrameData(ref g, read o, gfs, curGfi, read map, optimizeFlags, ref gcinfo)
+            transpFrameData(ref g, o, gfs, curGfi, map, optimizeFlags, ref gcinfo)
         } else {
-            simpleFrameData(ref g, read o, curGfi, read map)
+            simpleFrameData(ref g, o, curGfi, map)
         }
 
         if g.images[curGfi].hasImg {
             if wasCompressed || (optimizeFlags & GtOptMask) > 1 {
-                _ = gifFullCompressImage(ref g, gfs, curGfi, read gcinfo)
+                _ = gifFullCompressImage(ref g, gfs, curGfi, gcinfo)
                 gifReleaseUncompressedImage(ref g, curGfi)
             } else {
                 // bug fix 22.May.2001
@@ -1171,24 +1171,24 @@ void createNewImageData(ref Gt g, ref Optimizer o, nint gfs, int optimizeFlags) 
         // Set up last_data and this_data. last_data must contain this_data + new disposal.
         // this_data must contain this_data + old disposal.
         int newDisposal = (int)g.images[curGfi].disposal
-        var newArea = imageArea(read g.images[curGfi])
+        var newArea = imageArea(g.images[curGfi])
         if newDisposal == GifDisposalNone || newDisposal == GifDisposalAsis {
             var last = o.lastData.replace(List<uint>())
-            copyDataArea(read o, ref last, read o.thisData, newArea)
+            copyDataArea(o, ref last, o.thisData, newArea)
             o.lastData = last
         } else if newDisposal == GifDisposalBackground {
             var last = o.lastData.replace(List<uint>())
-            eraseDataArea(read o, ref last, newArea)
+            eraseDataArea(o, ref last, newArea)
             o.lastData = last
         }
 
         if unoptDisposal == GifDisposalBackground {
             var t = o.thisData.replace(List<uint>())
-            eraseDataArea(read o, ref t, unoptArea)
+            eraseDataArea(o, ref t, unoptArea)
             o.thisData = t
         } else if unoptDisposal == GifDisposalPrevious {
             var t = o.thisData.replace(List<uint>())
-            copyDataArea(read o, ref t, read previousData, unoptArea)
+            copyDataArea(o, ref t, previousData, unoptArea)
             o.thisData = t
         }
         o.imageIndex += 1

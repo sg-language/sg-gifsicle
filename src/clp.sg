@@ -55,7 +55,7 @@ const int ParseUser = 6
 
 const int ReplacementChar = 0xFFFD
 
-struct ClpOption : Copyable {
+struct ClpOption : ICopyable {
     // `LongName` is an index into the parser's names, -1 for none
     int longName
     int shortName
@@ -64,7 +64,7 @@ struct ClpOption : Copyable {
     int flags
 }
 
-struct ClpIntern : Copyable {
+struct ClpIntern : ICopyable {
     bool ilong
     bool ishort
     bool imandatory
@@ -88,7 +88,7 @@ ClpIntern noIntern() {
     }
 }
 
-struct ClpValType : Copyable {
+struct ClpValType : ICopyable {
     int valType
     int func
     int flags
@@ -105,7 +105,7 @@ struct ClpStringList {
     nint nitemsInvalidReport
 }
 
-struct FrameSpec : Copyable {
+struct FrameSpec : ICopyable {
     int frame1
     int frame2
     // the name, when the frame was named: an index into the parser's arguments, -1 for none
@@ -351,7 +351,7 @@ read byte[] optLongName(read Clp clp, read List<ClpOption> opt, read List<ClpInt
 
 int longAsShort(read Clp clp, read List<ClpOption> opt, read List<ClpIntern> iopt, nint i, int failure) {
     if (clp.long1pos || clp.long1neg) && iopt[i].ilong {
-        var name = optLongName(read clp, read opt, read iopt, i)
+        var name = optLongName(clp, opt, iopt, i)
         if clp.utf8 {
             nint next = 0
             int c = decodeUtf8(name, 0, ref next)
@@ -434,7 +434,7 @@ void calculateLmm(ref Clp clp, read List<ClpOption> opt, ref List<ClpIntern> iop
             if lvals is not null {
                 same = lvals[i] == lvals[j]
             }
-            compareOptions(ref clp, read opt, ref iopt, i, j, same)
+            compareOptions(ref clp, opt, ref iopt, i, j, same)
         }
     }
 }
@@ -479,7 +479,7 @@ void clpSetOptionChar(ref Clp clp, int c, int type) {
         clp.long1neg = long1neg
         var opt = clp.opt.clone()
         var iopt = clp.iopt.replace(List<ClpIntern>())
-        calculateLmm(ref clp, read opt, ref iopt, null)
+        calculateLmm(ref clp, opt, ref iopt, null)
         clp.iopt = iopt
     }
 }
@@ -498,7 +498,7 @@ void clpSetOptions(ref Clp clp, List<ClpOption> opt) {
     for o in read opt {
         var io = noIntern()
         io.ilong = o.longName >= 0 && clp.names[(nint)o.longName].length() > 0
-        io.ishort = validShortName(read clp, o.shortName)
+        io.ishort = validShortName(clp, o.shortName)
         io.ipos = true
         io.ineg = (o.flags & ClpNegate) != 0
         io.imandatory = (o.flags & ClpMandatory) != 0
@@ -521,7 +521,7 @@ void clpSetOptions(ref Clp clp, List<ClpOption> opt) {
         }
         iopt.add(io)
     }
-    calculateLmm(ref clp, read opt, ref iopt, null)
+    calculateLmm(ref clp, opt, ref iopt, null)
     clp.opt = opt
     clp.iopt = iopt
 }
@@ -568,7 +568,7 @@ void clpAddStringListType(ref Clp clp, int valType, int flags, read List<string>
     }
     var lvals = vals.clone()
     var opts = items.clone()
-    calculateLmm(ref clp, read opts, ref iopt, read lvals)
+    calculateLmm(ref clp, opts, ref iopt, lvals)
     nint report = nitems
     if nitems < (nint)MaxAmbiguousValues && nitems < itemscap && allowInt {
         int id = clpAddName(ref clp, "any integer")
@@ -618,7 +618,7 @@ int findPrefixOpt(ref Clp clp, bool useClp, read byte[] arg, read List<ClpOption
     bool negated = useClp && clp.negated
     nint firstCharlen = 1
     if useClp {
-        firstCharlen = clpUtf8Charlen(read clp, arg, 0)
+        firstCharlen = clpUtf8Charlen(clp, arg, 0)
     }
     if byteAt(arg, 0) == 0 || byteAt(arg, 0) == 0x3D {
         return -1
@@ -660,7 +660,7 @@ int findPrefixOpt(ref Clp clp, bool useClp, read byte[] arg, read List<ClpOption
 // ---- values ----
 
 // C's strtol/strtoul with base 0, from `at`: the value, where it stopped, and whether it overflowed.
-struct CNumber : Copyable {
+struct CNumber : ICopyable {
     long l
     ulong ul
     nint end
@@ -798,12 +798,12 @@ int parseInt(ref Gt g, read byte[] arg, bool complain, int type) {
         var a = stringOf(arg)
         if end < arg.length() || end == 0 {
             if (type & 1) != 0 {
-                clpOptionError(ref g, "%<%O%> expects a nonnegative integer, not %<%s%>", read List<string> { a })
+                clpOptionError(ref g, "%<%O%> expects a nonnegative integer, not %<%s%>", List<string> { a })
             } else {
-                clpOptionError(ref g, "%<%O%> expects an integer, not %<%s%>", read List<string> { a })
+                clpOptionError(ref g, "%<%O%> expects an integer, not %<%s%>", List<string> { a })
             }
         } else {
-            clpOptionError(ref g, "%<%O%> argument %<%s%> out of range", read List<string> { a })
+            clpOptionError(ref g, "%<%O%> argument %<%s%> out of range", List<string> { a })
         }
     }
     return 0
@@ -819,18 +819,18 @@ int parseBool(ref Gt g, read byte[] arg, bool complain) {
                 lc.add(b)
             }
         }
-        if argcmp("yes".asBytes(), read lc, 1, false) > 0 || argcmp("true".asBytes(), read lc, 1, false) > 0 ||
-            argcmp("1".asBytes(), read lc, 1, false) > 0 {
+        if argcmp("yes".asBytes(), lc, 1, false) > 0 || argcmp("true".asBytes(), lc, 1, false) > 0 ||
+            argcmp("1".asBytes(), lc, 1, false) > 0 {
             g.clp.val.i = 1
             return 1
-        } else if argcmp("no".asBytes(), read lc, 1, false) > 0 || argcmp("false".asBytes(), read lc, 1, false) > 0 ||
-            argcmp("0".asBytes(), read lc, 1, false) > 0 {
+        } else if argcmp("no".asBytes(), lc, 1, false) > 0 || argcmp("false".asBytes(), lc, 1, false) > 0 ||
+            argcmp("0".asBytes(), lc, 1, false) > 0 {
             g.clp.val.i = 0
             return 1
         }
     }
     if complain {
-        clpOptionError(ref g, "%<%O%> expects a true-or-false value, not %<%s%>", read List<string> { stringOf(arg) })
+        clpOptionError(ref g, "%<%O%> expects a true-or-false value, not %<%s%>", List<string> { stringOf(arg) })
     }
     return 0
 }
@@ -849,9 +849,9 @@ int parseDouble(ref Gt g, read byte[] arg, bool complain) {
     }
     if complain {
         if end != 0 && end >= arg.length() {
-            clpOptionError(ref g, "%<%O%> argument %<%s%> out of range", read List<string> { stringOf(arg) })
+            clpOptionError(ref g, "%<%O%> argument %<%s%> out of range", List<string> { stringOf(arg) })
         } else {
-            clpOptionError(ref g, "%<%O%> expects a real number, not %<%s%>", read List<string> { stringOf(arg) })
+            clpOptionError(ref g, "%<%O%> expects a real number, not %<%s%>", List<string> { stringOf(arg) })
         }
     }
     return 0
@@ -861,7 +861,7 @@ int parseStringList(ref Gt g, read byte[] arg, bool complain, nint which) {
     int ambiguous = 0
     var ambiguousValues = int[4] { 0, 0, 0, 0 }
     var sl = g.clp.stringLists[which].replace(emptyStringList())
-    int idx = findPrefixOpt(ref g.clp, false, arg, read sl.items, read sl.iopt, ref ambiguous, ref ambiguousValues)
+    int idx = findPrefixOpt(ref g.clp, false, arg, sl.items, sl.iopt, ref ambiguous, ref ambiguousValues)
     // C's list keeps the "any integer" item past `nitems`, where matching does not look
     if idx >= 0 && (nint)idx >= sl.nitems {
         idx = -1
@@ -892,7 +892,7 @@ int parseStringList(ref Gt g, read byte[] arg, bool complain, nint which) {
             }
         }
     }
-    ambiguityError(ref g, ambiguous, read ambiguousValues, read sl.items, read sl.iopt, "", "option %<%V%> is %s", read List<string> { complaint })
+    ambiguityError(ref g, ambiguous, ambiguousValues, sl.items, sl.iopt, "", "option %<%V%> is %s", List<string> { complaint })
     g.clp.stringLists[which] = sl
     return 0
 }
@@ -947,7 +947,7 @@ int getOclass(read Clp clp, read byte[] text, ref nint ocharskip) {
             ocharskip = 0
         }
     }
-    return clpOptionChar(read clp, c)
+    return clpOptionChar(clp, c)
 }
 
 // Moves to the next argument: true if it is an option; false at the end, or with `haveVal` and
@@ -961,7 +961,7 @@ bool nextArgument(ref Clp clp, int wantArgument) {
     // in a string of short options, move up one char in the string
     if clp.isShort {
         var text = clp.argv[clp.arg].asBytes()
-        clp.xtext += clpUtf8Charlen(read clp, text, clp.xtext)
+        clp.xtext += clpUtf8Charlen(clp, text, clp.xtext)
         if byteAt(text, clp.xtext) == 0 {
             clp.isShort = false
         } else if wantArgument > 0 {
@@ -997,7 +997,7 @@ bool nextArgument(ref Clp clp, int wantArgument) {
             oclass = ClpDoubledLong
             ocharskip = 2
         } else {
-            oclass = getOclass(read clp, text, ref ocharskip)
+            oclass = getOclass(clp, text, ref ocharskip)
         }
         if (oclass & (ClpShort | ClpShortNegated)) != 0 && (oclass & (ClpLong | ClpLongNegated)) != 0 {
             oclass &= ~(ClpShort | ClpShortNegated)
@@ -1042,7 +1042,7 @@ bool nextArgument(ref Clp clp, int wantArgument) {
 
 void switchToShortArgument(ref Clp clp) {
     nint ocharskip = 0
-    int oclass = getOclass(read clp, clp.argv[clp.arg].asBytes(), ref ocharskip)
+    int oclass = getOclass(clp, clp.argv[clp.arg].asBytes(), ref ocharskip)
     clp.isShort = true
     clp.wholeNegated = (oclass & ClpShortNegated) != 0
     setOptionText(ref clp, ocharskip)
@@ -1056,14 +1056,14 @@ int findLong(ref Clp clp, nint argAt) {
     nint at = argAt
     int ambiguous = clp.ambiguous
     var values = clp.ambiguousValues
-    int optno = findPrefixOpt(ref clp, true, text[at..], read opt, read iopt, ref ambiguous, ref values)
+    int optno = findPrefixOpt(ref clp, true, text[at..], opt, iopt, ref ambiguous, ref values)
     if optno < 0 {
         // look for a negated option; --no-no-option is a double negative synonym for --option
         int firstNegativeAmbiguous = ambiguous
         while optno < 0 && byteAt(text, at) == 0x6E && byteAt(text, at + 1) == 0x6F && byteAt(text, at + 2) == 0x2D {
             at += 3
             clp.negated = !clp.negated
-            optno = findPrefixOpt(ref clp, true, text[at..], read opt, read iopt, ref ambiguous, ref values)
+            optno = findPrefixOpt(ref clp, true, text[at..], opt, iopt, ref ambiguous, ref values)
         }
         if optno < 0 {
             int max = ambiguous
@@ -1086,7 +1086,7 @@ int findLong(ref Clp clp, nint argAt) {
         lmm = iopt[o].lmmneg
     }
     if clp.couldBeShort && ((clp.negated && iopt[o].lmmnegShort) || (!clp.negated && iopt[o].lmmposShort)) {
-        nint firstCharlen = clpUtf8Charlen(read clp, text, at)
+        nint firstCharlen = clpUtf8Charlen(clp, text, at)
         if firstCharlen >= lmm {
             lmm = firstCharlen + 1
         }
@@ -1205,9 +1205,9 @@ int clpNext(ref Gt g) {
             var iopt = g.clp.iopt.clone()
             var values = g.clp.ambiguousValues
             var prefix = g.clp.optionCharsText.clone()
-            ambiguityError(ref g, g.clp.ambiguous, read values, read opt, read iopt, read prefix, "option %<%O%> is ambiguous", read List<string>())
+            ambiguityError(ref g, g.clp.ambiguous, values, opt, iopt, prefix, "option %<%O%> is ambiguous", List<string>())
         } else {
-            clpOptionError(ref g, "unrecognized option %<%O%>", read List<string>())
+            clpOptionError(ref g, "unrecognized option %<%O%>", List<string>())
         }
         return ClpBadOption
     }
@@ -1220,7 +1220,7 @@ int clpNext(ref Gt g) {
     // The no-argument (or should-have-no-argument) case
     if g.clp.negated || (!g.clp.iopt[o].imandatory && !g.clp.iopt[o].ioptional) {
         if g.clp.haveVal {
-            clpOptionError(ref g, "%<%O%> can%,t take an argument", read List<string>())
+            clpOptionError(ref g, "%<%O%> can%,t take an argument", List<string>())
             g.clp.option = ClpBadOption
             return ClpBadOption
         }
@@ -1232,7 +1232,7 @@ int clpNext(ref Gt g) {
         g.clp.option = ClpError
         return ClpError
     }
-    nint vtpos = valTypeFind(read g.clp, opt.valType)
+    nint vtpos = valTypeFind(g.clp, opt.valType)
     if vtpos < 0 {
         g.clp.option = ClpError
         return ClpError
@@ -1240,7 +1240,7 @@ int clpNext(ref Gt g) {
 
     // complain only if the argument was explicitly given, or it is mandatory
     bool complain = g.clp.haveVal || g.clp.iopt[o].imandatory
-    var save = clpSave(read g.clp)
+    var save = clpSave(g.clp)
 
     if g.clp.iopt[o].imandatory && !g.clp.haveVal {
         // Mandatory argument case: allow arguments that start with a dash, unless the type says not
@@ -1252,18 +1252,18 @@ int clpNext(ref Gt g) {
         }
         if !g.clp.haveVal {
             bool gotOption = g.clp.xtext >= 0
-            clpRestore(ref g.clp, read save)
+            clpRestore(ref g.clp, save)
             if gotOption {
-                clpOptionError(ref g, "%<%O%> requires a non-option argument", read List<string>())
+                clpOptionError(ref g, "%<%O%> requires a non-option argument", List<string>())
             } else {
-                clpOptionError(ref g, "%<%O%> requires an argument", read List<string>())
+                clpOptionError(ref g, "%<%O%> requires an argument", List<string>())
             }
             g.clp.option = ClpBadOption
             return ClpBadOption
         }
     } else if g.clp.isShort && !g.clp.haveVal {
         var text = g.clp.argv[g.clp.arg].asBytes()
-        if byteAt(text, g.clp.xtext + clpUtf8Charlen(read g.clp, text, g.clp.xtext)) != 0 {
+        if byteAt(text, g.clp.xtext + clpUtf8Charlen(g.clp, text, g.clp.xtext)) != 0 {
             // The -[option]argument case: the rest of the current string is the argument.
             _ = nextArgument(ref g.clp, 1)
         }
@@ -1273,7 +1273,7 @@ int clpNext(ref Gt g) {
     if g.clp.haveVal {
         var atr = g.clp.valtype[vtpos]
         var value = g.clp.vstr.clone()
-        if parseValue(ref g, read atr, value.asBytes(), complain) <= 0 {
+        if parseValue(ref g, atr, value.asBytes(), complain) <= 0 {
             // parser failed
             g.clp.haveVal = false
             if complain {
@@ -1283,7 +1283,7 @@ int clpNext(ref Gt g) {
                 return ClpBadOption
             }
             // optional value rejected: report no value
-            clpRestore(ref g.clp, read save)
+            clpRestore(ref g.clp, save)
             g.clp.hasVstr = false
             g.clp.vstr = ""
             g.clp.val = noClpVal()
@@ -1294,14 +1294,14 @@ int clpNext(ref Gt g) {
 
 // The next argument, unparsed; null at the end.
 string? clpShift(ref Clp clp, bool allowOptions) {
-    var save = clpSave(read clp)
+    var save = clpSave(clp)
     if allowOptions {
         _ = nextArgument(ref clp, 2)
     } else {
         _ = nextArgument(ref clp, 1)
     }
     if !clp.haveVal {
-        clpRestore(ref clp, read save)
+        clpRestore(ref clp, save)
     }
     if clp.hasVstr {
         return clp.vstr.clone()
@@ -1371,18 +1371,18 @@ void clpBuild(read Clp clp, ref List<byte> bs, read string fmt, read List<string
         } else if k == 0x63 {
             int c = 0
             if argn < args.length() {
-                c = int.parse(read args[argn]) ?? 0
+                c = int.parse(args[argn]) ?? 0
             }
             argn += 1
-            appendChar(read clp, ref bs, c)
+            appendChar(clp, ref bs, c)
         } else if k == 0x4F || k == 0x56 {
-            clpOptionName(read clp, ref bs, k == 0x56)
+            clpOptionName(clp, ref bs, k == 0x56)
         } else if k == 0x25 {
             bs.add(0x25)
         } else if k == 0x3C {
-            bs.addAll(clpQuoteChar(read clp, false).asBytes())
+            bs.addAll(clpQuoteChar(clp, false).asBytes())
         } else if k == 0x2C || k == 0x3E {
-            bs.addAll(clpQuoteChar(read clp, true).asBytes())
+            bs.addAll(clpQuoteChar(clp, true).asBytes())
         } else {
             bs.add(0x25)
             bs.add(k)
@@ -1407,7 +1407,7 @@ void clpOptionName(read Clp clp, ref List<byte> bs, bool withValue) {
                 nint next = 0
                 c = decodeUtf8(text, clp.xtext, ref next)
             }
-            appendChar(read clp, ref bs, c)
+            appendChar(clp, ref bs, c)
         } else {
             var rest = text[clp.xtext..]
             var eq = rest.indexOf(0x3D)
@@ -1452,19 +1452,19 @@ void clpProgramPrefix(read Clp clp, ref List<byte> bs) {
 
 void clpOptionError(ref Gt g, read string fmt, read List<string> args) {
     var bs = List<byte>()
-    clpProgramPrefix(read g.clp, ref bs)
-    clpBuild(read g.clp, ref bs, fmt, args)
+    clpProgramPrefix(g.clp, ref bs)
+    clpBuild(g.clp, ref bs, fmt, args)
     bs.add(0x0A)
-    clpErrorHandler(ref g, read bs)
+    clpErrorHandler(ref g, bs)
 }
 
 void ambiguityError(ref Gt g, int ambiguous, read int[4] values, read List<ClpOption> opt, read List<ClpIntern> iopt, read string prefix, read string fmt, read List<string> args) {
     var bs = List<byte>()
-    clpProgramPrefix(read g.clp, ref bs)
-    clpBuild(read g.clp, ref bs, fmt, args)
+    clpProgramPrefix(g.clp, ref bs)
+    clpBuild(g.clp, ref bs, fmt, args)
     bs.add(0x0A)
     if ambiguous > 0 {
-        clpProgramPrefix(read g.clp, ref bs)
+        clpProgramPrefix(g.clp, ref bs)
         bs.addAll("(Possibilities are".asBytes())
         nint i = 0
         while i < (nint)ambiguous && i < (nint)MaxAmbiguousValues {
@@ -1487,7 +1487,7 @@ void ambiguityError(ref Gt g, int ambiguous, read int[4] values, read List<ClpOp
             }
             nint v = (nint)value
             if !iopt[v].unquoted {
-                bs.addAll(clpQuoteChar(read g.clp, false).asBytes())
+                bs.addAll(clpQuoteChar(g.clp, false).asBytes())
             }
             bs.addAll(prefix.asBytes())
             if noDash {
@@ -1495,7 +1495,7 @@ void ambiguityError(ref Gt g, int ambiguous, read int[4] values, read List<ClpOp
             }
             bs.addAll(g.clp.names[(nint)opt[v].longName].asBytes()[iopt[v].ilongoff..])
             if !iopt[v].unquoted {
-                bs.addAll(clpQuoteChar(read g.clp, true).asBytes())
+                bs.addAll(clpQuoteChar(g.clp, true).asBytes())
             }
             i += 1
         }
@@ -1504,13 +1504,13 @@ void ambiguityError(ref Gt g, int ambiguous, read int[4] values, read List<ClpOp
         }
         bs.addAll(".)\n".asBytes())
     }
-    clpErrorHandler(ref g, read bs)
+    clpErrorHandler(ref g, bs)
 }
 
 string clpCurOptionName(read Clp clp) {
     var bs = List<byte>()
-    clpOptionName(read clp, ref bs, false)
-    return stringOf(read bs)
+    clpOptionName(clp, ref bs, false)
+    return stringOf(bs)
 }
 
 // Bytes as text; what is not UTF-8 is replaced, as no text here holds bytes that are not.
@@ -1530,7 +1530,7 @@ string stringOf(read byte[] b) {
         encodeUtf8(ref out, c)
         i = next
     }
-    match string.fromUtf8(read out) {
+    match string.fromUtf8(out) {
         Ok(s) => return s.clone()
         Error(_) => return ""
     }
