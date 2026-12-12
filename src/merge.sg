@@ -59,7 +59,7 @@ void markUsedColors(ref Gt g, nint gfs, nint gfi, nint crop, int compressImmedia
     int r = (int)g.images[gfi].width
     int b = (int)g.images[gfi].height
     if crop != None {
-        var c = combineCrop(read g.crops[crop], read g.images[gfi])
+        var c = combineCrop(g.crops[crop], g.images[gfi])
         l = c.x
         t = c.y
         r = l + c.w
@@ -113,7 +113,7 @@ bool mergeColormapIfPossible(ref Gt g, nint dest, nint src) {
                 mapto = (int)srccol[i].pixel
             }
             if mapto == -1 {
-                mapto = findColorIndex(read destcol, destncol, srccol[i])
+                mapto = findColorIndex(destcol, destncol, srccol[i])
             }
             if mapto == -1 && destncol < 256 {
                 // add the color
@@ -161,10 +161,10 @@ bool mergeColormapIfPossible(ref Gt g, nint dest, nint src) {
     // failure: a local colormap is required
     if g.msgs.warnLocalColormaps == 1 {
         if !g.msgs.warnLocalColormapsContext {
-            warning(ref g, 1, "too many colors, using local colormaps\n  (You may want to try %<--colors 256%>.)", read List<string>())
+            warning(ref g, 1, "too many colors, using local colormaps\n  (You may want to try %<--colors 256%>.)", List<string>())
             g.msgs.warnLocalColormapsContext = true
         } else {
-            warning(ref g, 1, "too many colors, using local colormaps", read List<string>())
+            warning(ref g, 1, "too many colors, using local colormaps", List<string>())
         }
         g.msgs.warnLocalColormaps = 2
     }
@@ -195,15 +195,15 @@ void mergeStream(ref Gt g, nint dest, nint src, int noExtensionsFlag) {
         g.streams[dest].loopcount = g.streams[src].loopcount
     }
     for k in 0..g.streams[src].endExtensions.length() {
-        if (noExtensionsFlag & extensionFlag(read g.streams[src].endExtensions[k])) == 0 {
-            var copy = gifCopyExtension(read g.streams[src].endExtensions[k])
+        if (noExtensionsFlag & extensionFlag(g.streams[src].endExtensions[k])) == 0 {
+            var copy = gifCopyExtension(g.streams[src].endExtensions[k])
             g.streams[dest].endExtensions.add(copy)
         }
     }
 }
 
 void mergeImageInputColors(ref byte[256] inused, read Image srci) {
-    int nleft = gifImageColorBound(read srci)
+    int nleft = gifImageColorBound(srci)
     for i in 0..256 {
         inused[i] = 0
     }
@@ -240,14 +240,14 @@ nint mergeImage(ref Gt g, nint dest, nint src, nint srci, read Frame srcfr, bool
     if imagecm != None {
         imagecmNcol = g.colormaps[imagecm].ncol
     }
-    mergeImageInputColors(ref inused, read g.images[srci])
+    mergeImageInputColors(ref inused, g.images[srci])
     for i in (nint)imagecmNcol..256 {
         if inused[i] != 0 {
             string? landmark = null
             if srcfr.hasInputFilename {
                 landmark = srcfr.inputFilename.clone()
             }
-            lwarning(ref g, read landmark, "some colors undefined by colormap", read List<string>())
+            lwarning(ref g, landmark, "some colors undefined by colormap", List<string>())
             break
         }
     }
@@ -363,8 +363,8 @@ nint mergeImage(ref Gt g, nint dest, nint src, nint srci, read Frame srcfr, bool
     // comments and extensions
     int noexf = srcfr.noExtensionsFlag | srcfr.frameNoExtensionsFlag
     for k in 0..g.images[srci].extensions.length() {
-        if (noexf & extensionFlag(read g.images[srci].extensions[k])) == 0 {
-            var copy = gifCopyExtension(read g.images[srci].extensions[k])
+        if (noexf & extensionFlag(g.images[srci].extensions[k])) == 0 {
+            var copy = gifCopyExtension(g.images[srci].extensions[k])
             g.images[desti].extensions.add(copy)
         }
     }
@@ -396,10 +396,10 @@ void mergerFlatten(ref Gt g, nint fset, int f1, int f2) {
                     g.framesets[nest].f[0].disposal = (int)g.images[image].disposal
                 }
                 if (g.framesets[nest].f[0].noExtensionsFlag & NoexfName) == 0 &&
-                    gifExtensionListName(read g.framesets[nest].f[0].extensions) is null {
-                    var identifier = gifImageName(read g, image)
+                    gifExtensionListName(g.framesets[nest].f[0].extensions) is null {
+                    var identifier = gifImageName(g, image)
                     if identifier is not null {
-                        g.framesets[nest].f[0].extensions.add(gifNewExtensionData(GifExName, "".asBytes(), cString(read identifier)))
+                        g.framesets[nest].f[0].extensions.add(gifNewExtensionData(GifExName, "".asBytes(), cString(identifier)))
                         g.framesets[nest].f[0].frameNoExtensionsFlag |= NoexfName
                     }
                 }
@@ -428,16 +428,16 @@ int findColorOrError(ref Gt g, Color color, nint gfs, nint gfi, read string? col
             return (int)color.pixel
         }
         if colorContext is not null {
-            lwarning(ref g, read landmark, "%s color out of range", read List<string> { colorContext.clone() })
+            lwarning(ref g, landmark, "%s color out of range", List<string> { colorContext.clone() })
         }
         return -1
     }
     int index = -1
     if gfcm != None {
-        index = gifFindColor(read g.colormaps[gfcm], color)
+        index = gifFindColor(g.colormaps[gfcm], color)
     }
     if index < 0 && colorContext is not null {
-        lwarning(ref g, read landmark, "%s color not in colormap", read List<string> { colorContext.clone() })
+        lwarning(ref g, landmark, "%s color not in colormap", List<string> { colorContext.clone() })
     }
     return index
 }
@@ -454,10 +454,10 @@ void setBackground(ref Gt g, nint gfs) {
         // Otherwise, if they specified a color, search for it.
         if g.images[g.streams[gfs].images[0]].transparent >= 0 {
             if !g.msgs.irrelevantBackgroundContext {
-                warning(ref g, 1, "irrelevant background color\n  (The background will appear transparent because  the first image contains transparency.)", read List<string>())
+                warning(ref g, 1, "irrelevant background color\n  (The background will appear transparent because  the first image contains transparency.)", List<string>())
                 g.msgs.irrelevantBackgroundContext = true
             } else {
-                warning(ref g, 1, "irrelevant background color", read List<string>())
+                warning(ref g, 1, "irrelevant background color", List<string>())
             }
         }
         background = bgOption
@@ -492,10 +492,10 @@ void setBackground(ref Gt g, nint gfs) {
         // Report conflicts.
         if conflict != 0 || (wantTransparent && g.images[g.streams[gfs].images[0]].transparent < 0) {
             if !g.msgs.conflictingBackgroundContext {
-                warning(ref g, 1, "input images have conflicting background colors\n  (This means some animation frames may appear incorrect.)", read List<string>())
+                warning(ref g, 1, "input images have conflicting background colors\n  (This means some animation frames may appear incorrect.)", List<string>())
                 g.msgs.conflictingBackgroundContext = true
             } else {
-                warning(ref g, 1, "input images have conflicting background colors", read List<string>())
+                warning(ref g, 1, "input images have conflicting background colors", List<string>())
             }
         }
         // If no important background color, bag.
@@ -645,7 +645,7 @@ void analyzeCrop(ref Gt g, nint crop, int compressImmediately) {
         if croppedGfs != None && g.streams[croppedGfs].hasLandmark {
             landmark = g.streams[croppedGfs].landmark.clone()
         }
-        lerror(ref g, read landmark, "cropping dimensions don%,t fit image", read List<string>())
+        lerror(ref g, landmark, "cropping dimensions don%,t fit image", List<string>())
         c.ready = 2
         // clip the crop to the image so later computations stay sane
         if c.w < 0 {
@@ -857,7 +857,7 @@ nint mergeFrameInterval(ref Gt g, nint fset, int f1, int f2In, int compressImmed
     mergerFlatten(ref g, fset, f1, f2)
     nint nmerger = g.mergerSets.length()
     if nmerger == 0 {
-        error(ref g, 1, "empty output GIF not written", read List<string>())
+        error(ref g, 1, "empty output GIF not written", List<string>())
         gifDeleteStream(ref g, dest)
         return None
     }
@@ -870,7 +870,7 @@ nint mergeFrameInterval(ref Gt g, nint fset, int f1, int f2In, int compressImmed
     }
     hugeStream = s > 200 * 1024
     if hugeStream && compressImmediately == 0 {
-        warning(ref g, 1, "huge GIF, conserving memory (processing may take a while)", read List<string>())
+        warning(ref g, 1, "huge GIF, conserving memory (processing may take a while)", List<string>())
         compressImmediately = 1
     }
 
@@ -917,7 +917,7 @@ nint mergeFrameInterval(ref Gt g, nint fset, int f1, int f2In, int compressImmed
         int oldTransp = applyFrameTransparent(ref g, fr.image, ref fr)
         markUsedColors(ref g, fr.stream, fr.image, fr.crop, compressImmediately)
         g.images[fr.image].transparent = oldTransp
-        markUsedBackgroundColor(ref g, read fr)
+        markUsedBackgroundColor(ref g, fr)
         putMergerFrame(ref g, i, fr)
     }
 
@@ -956,7 +956,7 @@ nint mergeFrameInterval(ref Gt g, nint fset, int f1, int f2In, int compressImmed
             sameCompressedOk = false
         }
 
-        var desti = mergeImage(ref g, dest, fr.stream, srci, read fr, sameCompressedOk)
+        var desti = mergeImage(ref g, dest, fr.stream, srci, fr, sameCompressedOk)
 
         // restore real transparent value
         g.images[srci].transparent = oldTransp
@@ -1005,7 +1005,7 @@ nint mergeFrameInterval(ref Gt g, nint fset, int f1, int f2In, int compressImmed
         }
         if failMessage.length() > 0 {
             putMergerFrame(ref g, i, fr)
-            error(ref g, 1, read failMessage, read List<string> { $"{failValue}".toString() })
+            error(ref g, 1, failMessage, List<string> { $"{failValue}".toString() })
             // Frames not yet merged keep their references; blank_frameset() releases them.
             gifDeleteImage(ref g, cropCopy)
             gifDeleteStream(ref g, dest)
@@ -1059,7 +1059,7 @@ nint mergeFrameInterval(ref Gt g, nint fset, int f1, int f2In, int compressImmed
         if g.images[desti].hasImg {
             if compressImmediately > 0 {
                 var info = g.gifWriteInfo
-                _ = gifFullCompressImage(ref g, dest, desti, read info)
+                _ = gifFullCompressImage(ref g, dest, desti, info)
                 gifReleaseUncompressedImage(ref g, desti)
             } else if g.images[desti].hasCompressed {
                 gifReleaseCompressedImage(ref g, desti)
@@ -1122,15 +1122,15 @@ nint mergeFrameInterval(ref Gt g, nint fset, int f1, int f2In, int compressImmed
     if dw > maxW || dh > maxH {
         var args = List<string> { $"{dw}".toString(), $"{dh}".toString(), $"{maxW}".toString(), $"{maxH}".toString() }
         if g.activeOutput.screenMode == 1 {
-            error(ref g, 1, "output screen size %dx%d too large\n  (Frames extend past the logical screen, and the limit is %dx%d.\n  Change it with %<--max-screen%>.)", read args)
+            error(ref g, 1, "output screen size %dx%d too large\n  (Frames extend past the logical screen, and the limit is %dx%d.\n  Change it with %<--max-screen%>.)", args)
         } else {
-            error(ref g, 1, "output screen size %dx%d too large\n  (The limit is %dx%d. Change it with %<--max-screen%>, or\n  set the screen size with %<--logical-screen%>.)", read args)
+            error(ref g, 1, "output screen size %dx%d too large\n  (The limit is %dx%d. Change it with %<--max-screen%>, or\n  set the screen size with %<--logical-screen%>.)", args)
         }
         gifDeleteStream(ref g, dest)
         return None
     }
     if g.activeOutput.screenMode == 1 && (dw > g.activeOutput.screenWidth || dh > g.activeOutput.screenHeight) {
-        warning(ref g, 1, "logical screen grown from %dx%d to %dx%d to fit first frame", read List<string> {
+        warning(ref g, 1, "logical screen grown from %dx%d to %dx%d to fit first frame", List<string> {
             $"{g.activeOutput.screenWidth}".toString(), $"{g.activeOutput.screenHeight}".toString(),
             $"{dw}".toString(), $"{dh}".toString(),
         })

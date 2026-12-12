@@ -43,7 +43,7 @@ const int GifWriteEagerClear = 2
 const int GifWriteOptimize = 4
 const int GifWriteShrink = 8
 
-struct Color : Copyable {
+struct Color : ICopyable {
     // `haspixel` and `pixel` mean what their user makes them mean.
     byte haspixel
     byte red
@@ -64,7 +64,7 @@ bool colorEq(Color a, Color b) {
     return a.red == b.red && a.green == b.green && a.blue == b.blue
 }
 
-struct Colormap : Clonable {
+struct Colormap : IClonable {
     int ncol
     int capacity
     uint userFlags
@@ -74,7 +74,7 @@ struct Colormap : Clonable {
     bool live
 }
 
-struct Extension : Clonable {
+struct Extension : IClonable {
     int kind
     // Eleven bytes, zeros for an extension that is not an application's.
     List<byte> appname
@@ -134,7 +134,7 @@ struct Stream {
     bool live
 }
 
-struct CompressInfo : Copyable {
+struct CompressInfo : ICopyable {
     int flags
     int loss
 }
@@ -262,7 +262,7 @@ List<byte>? gifExtensionListName(read List<Extension> gfexs) {
 }
 
 List<byte>? gifImageName(read Gt g, nint gfi) {
-    return gifExtensionListName(read g.images[gfi].extensions)
+    return gifExtensionListName(g.images[gfi].extensions)
 }
 
 void gifAppendExtensionNear(ref Gt g, nint gfs, nint gfi, Extension gfex) {
@@ -353,7 +353,7 @@ nint gifCopyImage(ref Gt g, nint src) {
     }
     var dest = gifNewImage(ref g)
     var exts = List<Extension>()
-    gifCopyExtensions(ref exts, read g.images[src].extensions)
+    gifCopyExtensions(ref exts, g.images[src].extensions)
     g.images[dest].extensions = exts
     g.images[dest].local = gifCopyColormap(ref g, g.images[src].local)
     g.images[dest].transparent = g.images[src].transparent
@@ -498,8 +498,8 @@ nint gifGetNamedImage(read Gt g, nint gfs, read byte[]? name) {
         return None
     }
     for gfi in read g.streams[gfs].images {
-        var imagename = gifImageName(read g, gfi)
-        if imagename is not null && cStringEquals(read imagename, name) {
+        var imagename = gifImageName(g, gfi)
+        if imagename is not null && cStringEquals(imagename, name) {
             return gfi
         }
     }

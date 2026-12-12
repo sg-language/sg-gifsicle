@@ -195,7 +195,7 @@ void ksscreenDispose(ref Ksscreen kss, read Image gfi) {
 
 // ---- the scaling context ----
 
-struct ScaleWeight : Copyable {
+struct ScaleWeight : ICopyable {
     float w
     int ipos
     int opos
@@ -261,9 +261,9 @@ int sctxClosest(ref ScaleContext sctx, Kcolor k, ref uint dist) {
 
 void sctxAdd8g(read Kc kc, ref ScaleContext sctx, Color c) {
     if sctx.local {
-        kd3Add8g(read kc, ref sctx.localKd3, (int)c.red, (int)c.green, (int)c.blue)
+        kd3Add8g(kc, ref sctx.localKd3, (int)c.red, (int)c.green, (int)c.blue)
     } else {
-        kd3Add8g(read kc, ref sctx.globalKd3, (int)c.red, (int)c.green, (int)c.blue)
+        kd3Add8g(kc, ref sctx.globalKd3, (int)c.red, (int)c.green, (int)c.blue)
     }
 }
 
@@ -289,7 +289,7 @@ void scaleImageDataPoint(read Image gfi, ref ScaleContext sctx, ref ScaledImage 
     for xo in 0..gfo.width {
         xoff[(nint)xo] = (ushort)((int)(((double)(gfo.left + xo) + 0.5) * (double)sctx.oxf) - gleft)
     }
-    pointRows(ref gfo.data, read gfi.data, read gfi.rows, read xoff, gfo.top, gfo.height, (double)sctx.oyf, gtop)
+    pointRows(ref gfo.data, gfi.data, gfi.rows, xoff, gfo.top, gfo.height, (double)sctx.oyf, gtop)
 }
 
 // the rows of the frame, each pixel taken from its place in the input frame
@@ -309,20 +309,20 @@ void pointRows(ref List<byte> out, read List<byte> data, read List<nint> rows, r
 void scaleImageUpdateGlobalKd3(read ScaleEnv env, ref ScaleContext sctx) {
     while sctx.globalKd3.nitems < env.global.ncol {
         var c = env.global.col[(nint)sctx.globalKd3.nitems]
-        kd3Add8g(read env.kc, ref sctx.globalKd3, (int)c.red, (int)c.green, (int)c.blue)
+        kd3Add8g(env.kc, ref sctx.globalKd3, (int)c.red, (int)c.green, (int)c.blue)
     }
 }
 
 void scaleImagePrepare(read ScaleFrame f, read ScaleEnv env, ref ScaleContext sctx) {
     if f.hasLocal {
         sctx.local = true
-        kd3InitBuild(read env.kc, ref sctx.localKd3, Kd3Gamma, read f.local)
+        kd3InitBuild(env.kc, ref sctx.localKd3, Kd3Gamma, f.local)
     } else {
         sctx.local = false
         if !sctx.globalKd3.live {
             kd3Init(ref sctx.globalKd3, Kd3Gamma)
         }
-        scaleImageUpdateGlobalKd3(read env, ref sctx)
+        scaleImageUpdateGlobalKd3(env, ref sctx)
         if !sctx.globalKd3.hasTree {
             kd3Build(ref sctx.globalKd3)
         }
@@ -341,9 +341,9 @@ void scaleImagePrepare(read ScaleFrame f, read ScaleEnv env, ref ScaleContext sc
         kcscreenInit(ref sctx.xscr, sctx.xscr.width, sctx.xscr.height)
     }
     if sctx.local {
-        ksscreenApply(ref sctx.iscr, read f.image, read sctx.localKd3.ks)
+        ksscreenApply(ref sctx.iscr, f.image, sctx.localKd3.ks)
     } else {
-        ksscreenApply(ref sctx.iscr, read f.image, read sctx.globalKd3.ks)
+        ksscreenApply(ref sctx.iscr, f.image, sctx.globalKd3.ks)
     }
 }
 
@@ -396,41 +396,41 @@ bool scaleImageAddColors(ref Colormap gfcm, read Kc kc, int transparent, ref Sca
         }
     }
     for i in 0..(nint)gfcm.ncol {
-        _ = kchistAdd(ref kch, kcMakegfcg(read kc, gfcm.col[i]), 0xFFFFFFFF)
+        _ = kchistAdd(ref kch, kcMakegfcg(kc, gfcm.col[i]), 0xFFFFFFFF)
     }
     kchistCompress(ref kch)
 
     var div = kcdiversityInit(ref kch, false)
     int i = 0
     while i != kch.n && i != gfcm.ncol && kch.h[(nint)i].count == 0xFFFFFFFF {
-        _ = kcdiversityChoose(ref div, read kch, i, false)
+        _ = kcdiversityChoose(ref div, kch, i, false)
         i += 1
     }
 
     int nadded = 0
     while gfcm.ncol < sctx.scaleColors {
-        int chosen = kcdiversityFindDiverse(read div, read kch, 0.0)
+        int chosen = kcdiversityFindDiverse(div, kch, 0.0)
         if chosen >= kch.n || div.minDist[(nint)chosen] <= sctx.maxDesiredDist {
             break
         }
-        _ = kcdiversityChoose(ref div, read kch, chosen, false)
-        var gfc = kcTogfcg(read kc, kacK(kch.h[(nint)chosen].ka))
+        _ = kcdiversityChoose(ref div, kch, chosen, false)
+        var gfc = kcTogfcg(kc, kacK(kch.h[(nint)chosen].ka))
         // Rounding to 8 bits can yield a color already in the colormap (the rounding error can
         // exceed max_desired_dist); don't add it again.
-        if gifFindColor(read gfcm, gfc) >= 0 {
+        if gifFindColor(gfcm, gfc) >= 0 {
             continue
         }
         // The transparent index can't hold an opaque color; give it a disabled placeholder.
         if gfcm.ncol == transparent {
             _ = gifAddColor(ref gfcm, gfc, gfcm.ncol)
-            sctxAdd8g(read kc, ref sctx, gfc)
+            sctxAdd8g(kc, ref sctx, gfc)
             sctxDisable(ref sctx, transparent)
             if gfcm.ncol == sctx.scaleColors {
                 break
             }
         }
         _ = gifAddColor(ref gfcm, gfc, gfcm.ncol)
-        sctxAdd8g(read kc, ref sctx, gfc)
+        sctxAdd8g(kc, ref sctx, gfc)
         nadded += 1
     }
     return nadded != 0
@@ -477,7 +477,7 @@ void scaleImageComplete(ref ScaleFrame f, ref ScaleEnv env, ref ScaleContext sct
         // if the global colormap has changed, we must retry (in C only with threads)
         if !isLocal {
             if env.global.ncol > sctx.globalKd3.nitems {
-                scaleImageUpdateGlobalKd3(read env, ref sctx)
+                scaleImageUpdateGlobalKd3(env, ref sctx)
                 if transparent >= 0 && transparent < sctx.globalKd3.nitems {
                     kd3Disable(ref sctx.globalKd3, transparent)
                 }
@@ -488,10 +488,10 @@ void scaleImageComplete(ref ScaleFrame f, ref ScaleEnv env, ref ScaleContext sct
         // maybe add some colors
         if maxDist > sctx.maxDesiredDist {
             if isLocal {
-                if f.local.ncol < sctx.scaleColors && scaleImageAddColors(ref f.local, read env.kc, transparent, ref sctx, gfo) {
+                if f.local.ncol < sctx.scaleColors && scaleImageAddColors(ref f.local, env.kc, transparent, ref sctx, gfo) {
                     continue
                 }
-            } else if env.global.ncol < sctx.scaleColors && scaleImageAddColors(ref env.global, read env.kc, transparent, ref sctx, gfo) {
+            } else if env.global.ncol < sctx.scaleColors && scaleImageAddColors(ref env.global, env.kc, transparent, ref sctx, gfo) {
                 continue
             }
         }
@@ -500,13 +500,13 @@ void scaleImageComplete(ref ScaleFrame f, ref ScaleEnv env, ref ScaleContext sct
 
     // apply disposal to sctx.iscr and sctx.oscr
     if (nint)sctx.imageno != env.nimages - 1 {
-        ksscreenDispose(ref sctx.iscr, read f.image)
+        ksscreenDispose(ref sctx.iscr, f.image)
         int disposal = (int)f.image.disposal
         if disposal == GifDisposalBackground {
             kcscreenDispose(ref sctx.oscr, gfo)
         } else if disposal != GifDisposalPrevious {
             var ks = sctxKs(sctx)
-            kcscreenApply(ref sctx.oscr, gfo, read ks)
+            kcscreenApply(ref sctx.oscr, gfo, ks)
         }
     }
 
@@ -515,12 +515,12 @@ void scaleImageComplete(ref ScaleFrame f, ref ScaleEnv env, ref ScaleContext sct
     }
 }
 
-struct PixelRange : Copyable {
+struct PixelRange : ICopyable {
     int lo
     int hi
 }
 
-struct PixelRange2 : Copyable {
+struct PixelRange2 : ICopyable {
     float b0
     float b1
     int lo
@@ -558,7 +558,7 @@ void scaleImageDataBox(ref ScaleFrame f, ref ScaleEnv env, ref ScaleContext sctx
     nint width = (nint)gfo.width
     var xpr = List<PixelRange>.repeat(PixelRange { lo = 0, hi = 0 }, width)
     var sc = List<ScaleColor>.repeat(scZero(), width)
-    scaleImagePrepare(read f, read env, ref sctx)
+    scaleImagePrepare(f, env, ref sctx)
 
     // input column range for each output column; ranges overlap when upscaling
     for xo in 0..width {
@@ -582,7 +582,7 @@ void scaleImageDataBox(ref ScaleFrame f, ref ScaleEnv env, ref ScaleContext sctx
             sc[xo] = mix
         }
         // generate output
-        scaleImageOutputRow(read f.image, ref sctx, ref sc, gfo, yo)
+        scaleImageOutputRow(f.image, ref sctx, ref sc, gfo, yo)
     }
 
     scaleImageComplete(ref f, ref env, ref sctx, ref gfo)
@@ -600,7 +600,7 @@ float mixFactor(int val, float b0, float b1) {
     return 1.0
 }
 
-struct ScaleMixinfo : Copyable {
+struct ScaleMixinfo : ICopyable {
     ushort xi
     ushort xo
     float f
@@ -611,7 +611,7 @@ void scaleImageDataMix(ref ScaleFrame f, ref ScaleEnv env, ref ScaleContext sctx
     var sc = List<ScaleColor>.repeat(scZero(), width)
     var mix = List<ScaleMixinfo>.withCapacity(sctx.iscr.width * 2)
 
-    scaleImagePrepare(read f, read env, ref sctx)
+    scaleImagePrepare(f, env, ref sctx)
 
     // construct mixinfo
     for xo in 0..width {
@@ -636,7 +636,7 @@ void scaleImageDataMix(ref ScaleFrame f, ref ScaleEnv env, ref ScaleContext sctx
             }
         }
         // generate output
-        scaleImageOutputRow(read f.image, ref sctx, ref sc, gfo, yo)
+        scaleImageOutputRow(f.image, ref sctx, ref sc, gfo, yo)
     }
 
     scaleImageComplete(ref f, ref env, ref sctx, ref gfo)
@@ -751,7 +751,7 @@ void scaleImageDataWeighted(ref ScaleFrame f, ref ScaleEnv env, ref ScaleContext
         scaleWeightsetCreate(ref sctx.yweights, (int)sctx.iscr.height, (int)sctx.oscr.height, kind, radius)
     }
 
-    scaleImagePrepare(read f, read env, ref sctx)
+    scaleImagePrepare(f, env, ref sctx)
 
     // scale every input row by the X scaling factor
     double oyf = (double)sctx.oyf
@@ -804,7 +804,7 @@ void scaleImageDataWeighted(ref ScaleFrame f, ref ScaleEnv env, ref ScaleContext
             w += 1
         }
         // generate output
-        scaleImageOutputRow(read f.image, ref sctx, ref sc, gfo, yo)
+        scaleImageOutputRow(f.image, ref sctx, ref sc, gfo, yo)
     }
 
     scaleImageComplete(ref f, ref env, ref sctx, ref gfo)
@@ -917,7 +917,7 @@ void scaleImage(ref ScaleFrame f, ref ScaleEnv env, ref ScaleContext sctx, int m
         } else if method == ScaleMethodMitchell {
             scaleImageDataWeighted(ref f, ref env, ref sctx, ref gfo, WeightMitchell, 2.0)
         } else {
-            scaleImageDataPoint(read f.image, ref sctx, ref gfo)
+            scaleImageDataPoint(f.image, ref sctx, ref gfo)
         }
     }
 
@@ -933,9 +933,9 @@ void scaleImage(ref ScaleFrame f, ref ScaleEnv env, ref ScaleContext sctx, int m
     imageSetUncompressed(ref f.image, gfo.data.replace(List<byte>()), false)
     if wasCompressed {
         if f.hasLocal {
-            compressFrame(ref f.image, read f.local, scaleGlobalSize(read env), read env.kc, read env.info)
+            compressFrame(ref f.image, f.local, scaleGlobalSize(env), env.kc, env.info)
         } else {
-            compressFrame(ref f.image, read env.global, scaleGlobalSize(read env), read env.kc, read env.info)
+            compressFrame(ref f.image, env.global, scaleGlobalSize(env), env.kc, env.info)
         }
         imageReleaseUncompressed(ref f.image)
     }
@@ -998,7 +998,7 @@ int resizeStream(ref Gt g, nint gfs, double newWidth, double newHeight, int flag
     int nw = sw
     int nh = sh
     if resizeDimensions(ref nw, ref nh, newWidth, newHeight, flags) < 0 {
-        error(ref g, 1, "new image is too large (max size 65535x65535)", read List<string>())
+        error(ref g, 1, "new image is too large (max size 65535x65535)", List<string>())
         return -1
     }
     if nw == sw && nh == sh {
@@ -1045,7 +1045,7 @@ int resizeStream(ref Gt g, nint gfs, double newWidth, double newHeight, int flag
         nint gfi = g.streams[gfs].images[i]
         if g.images[gfi].left != 0 || g.images[gfi].top != 0 || (int)g.images[gfi].width != sw || (int)g.images[gfi].height != sh ||
             (i != nimages - 1 && (int)g.images[gfi].disposal != GifDisposalBackground && g.images[g.streams[gfs].images[i + 1]].transparent >= 0) {
-            warning(ref g, 1, "image too complex for multithreaded resize, using 1 thread\n  (Try running the GIF through %<gifsicle -U%>.)", read List<string>())
+            warning(ref g, 1, "image too complex for multithreaded resize, using 1 thread\n  (Try running the GIF through %<gifsicle -U%>.)", List<string>())
             nthreads = 1
         }
         i += 1
@@ -1066,7 +1066,7 @@ int resizeStream(ref Gt g, nint gfs, double newWidth, double newHeight, int flag
     }
     if nthreads > 1 {
         var setup = ScaleSetup { sw = (nint)sw, sh = (nint)sh, nw = (nint)nw, nh = (nint)nh, scaleColors = scaleColors, method = method }
-        resizeOnThreads(ref g, gfs, read env, imageno, nthreads, setup)
+        resizeOnThreads(ref g, gfs, env, imageno, nthreads, setup)
         imageno = nimages
     }
     while imageno < nimages {
@@ -1097,7 +1097,7 @@ struct ScaleFrame {
 
 // What every frame of a stream is resized with: its global colormap, out of the program's state
 // beside the frames, the gamma tables and how a frame is compressed again.
-struct ScaleEnv : Clonable {
+struct ScaleEnv : IClonable {
     bool hasGlobal
     Colormap global
     Kc kc
@@ -1117,7 +1117,7 @@ int scaleGlobalSize(read ScaleEnv env) {
 }
 
 // What a thread needs to resize frames besides the frames.
-struct ScaleSetup : Copyable {
+struct ScaleSetup : ICopyable {
     nint sw
     nint sh
     nint nw

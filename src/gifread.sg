@@ -117,7 +117,7 @@ const int HandlerSilent = 2
 
 void gifReadError(ref Gt g, ref Context gfc, int isError, read string? text) {
     countReadError(ref gfc, isError)
-    reportReadError(ref g, read gfc, isError, text)
+    reportReadError(ref g, gfc, isError, text)
 }
 
 void countReadError(ref Context gfc, int isError) {
@@ -140,7 +140,7 @@ void keepReadError(ref Context gfc, int isError, read string text) {
 void reportKept(ref Gt g, ref Context gfc) {
     var kept = gfc.kept.replace(List<KeptMessage>())
     for i in 0..kept.length() {
-        reportReadError(ref g, read gfc, kept[i].isError, read kept[i].text)
+        reportReadError(ref g, gfc, kept[i].isError, kept[i].text)
     }
 }
 
@@ -306,14 +306,14 @@ void readImageData(ref Context gfc, ref Reader grr, ref List<byte> image) {
     long delta = (long)gfc.maximage - (long)gfc.decodepos
     if delta > 0 {
         if delta == 1 {
-            keepReadError(ref gfc, 1, read $"missing {delta} pixel of image data".toString())
+            keepReadError(ref gfc, 1, $"missing {delta} pixel of image data".toString())
         } else {
-            keepReadError(ref gfc, 1, read $"missing {delta} pixels of image data".toString())
+            keepReadError(ref gfc, 1, $"missing {delta} pixels of image data".toString())
         }
         // C zeroes the missing pixels; here the image was made of zeros and nothing past
         // `decodepos` was written
     } else if delta < -1 {
-        keepReadError(ref gfc, 0, read $"{-delta} superfluous pixels of image data".toString())
+        keepReadError(ref gfc, 0, $"{-delta} superfluous pixels of image data".toString())
     } else if delta == -1 {
         gfc.errors[0] += 1
     }
@@ -476,7 +476,7 @@ bool readImage(ref Gt g, ref Reader grr, ref Context gfc, nint gfi, int readFlag
     } else {
         g.images[gfi].interlace = 0
     }
-    if grr.sawEof || gifEof(read grr) {
+    if grr.sawEof || gifEof(grr) {
         grr.sawEof = true
         return false
     }
@@ -629,7 +629,7 @@ bool readApplicationExtension(ref Gt g, ref Context gfc, ref Reader grr) {
     }
     var name = List<byte>()
     name.addAll(buffer[0..GifExAppIdSize])
-    return readExtension(ref g, ref gfc, ref grr, 0xFF, read name, true)
+    return readExtension(ref g, ref gfc, ref grr, 0xFF, name, true)
 }
 
 nint readGif(ref Gt g, ref Reader grr, int readFlags, read string? landmark, int handler) {
@@ -650,7 +650,7 @@ nint readGif(ref Gt g, ref Reader grr, int readFlags, read string? landmark, int
     }
     readLogicalScreenDescriptor(ref g, gfs, ref grr)
 
-    while !grr.sawEof && !gifEof(read grr) {
+    while !grr.sawEof && !gifEof(grr) {
         byte block = gifGetByte(ref grr)
         if block == 0x2C {
             // image block
@@ -678,7 +678,7 @@ nint readGif(ref Gt g, ref Reader grr, int readFlags, read string? landmark, int
             }
         } else {
             if unknownBlockType == 0 {
-                gifReadError(ref g, ref gfc, 1, read $"unknown block type {block} at file offset {(uint)grr.pos - 1}".toString())
+                gifReadError(ref g, ref gfc, 1, $"unknown block type {block} at file offset {(uint)grr.pos - 1}".toString())
             }
             unknownBlockType += 1
             if unknownBlockType > 20 {
@@ -696,7 +696,7 @@ nint readGif(ref Gt g, ref Reader grr, int readFlags, read string? landmark, int
         gifReadError(ref g, ref gfc, 1, "GIF truncated")
     }
     g.streams[gfs].errors = (uint)gfc.errors[1]
-    if gfc.errors[1] == 0 && (readFlags & GifReadTrailingGarbageOk) == 0 && !gifEof(read grr) {
+    if gfc.errors[1] == 0 && (readFlags & GifReadTrailingGarbageOk) == 0 && !gifEof(grr) {
         gifReadError(ref g, ref gfc, 0, "trailing garbage after GIF ignored")
     }
     // finally, export last message

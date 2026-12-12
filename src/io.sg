@@ -62,8 +62,8 @@ bool stdoutIsTerminal() {
 }
 
 // strerror's text for an error of the system.
-string ioErrorText(IoError cause) {
-    return match cause {
+string ioErrorText(read IoError cause) {
+    return match read cause {
         NotFound => "No such file or directory"
         PermissionDenied => "Permission denied"
         IsDirectory => "Is a directory"
@@ -122,7 +122,7 @@ string strerrorText(int code) {
 
 // ---- C's strtod ----
 
-struct CDouble : Copyable {
+struct CDouble : ICopyable {
     double value
     nint end
 }
@@ -245,7 +245,7 @@ CDouble cStrtod(read byte[] s, nint at) {
         if frac || anyDigits {
             text.write('.')
             if frac {
-                text.write(read fracText)
+                text.write(fracText)
             } else {
                 text.write('0')
             }
@@ -276,10 +276,10 @@ CDouble cStrtod(read byte[] s, nint at) {
                 e += 1
             }
             text.write('e')
-            text.write(read expText)
+            text.write(expText)
             k = e
         }
     }
-    var value = double.parse(read text) ?? 0.0
+    var value = double.parse(text) ?? 0.0
     return CDouble { value = value, end = k }
 }

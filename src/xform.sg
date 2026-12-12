@@ -42,12 +42,12 @@ void applyColorTransforms(ref Gt g, bool input, nint gfs) {
             }
         }
         if g.streams[gfs].global != None {
-            applyColorTransform(ref g, read list, i, end, g.streams[gfs].global)
+            applyColorTransform(ref g, list, i, end, g.streams[gfs].global)
         }
         for k in 0..g.streams[gfs].images.length() {
             nint local = g.images[g.streams[gfs].images[k]].local
             if local != None {
-                applyColorTransform(ref g, read list, i, end, local)
+                applyColorTransform(ref g, list, i, end, local)
             }
         }
         i = end
@@ -56,9 +56,9 @@ void applyColorTransforms(ref Gt g, bool input, nint gfs) {
 
 void applyColorTransform(ref Gt g, read List<ColorTransform> list, nint from, nint to, nint gfcm) {
     if list[from].kind == 1 {
-        colorChangeTransformer(ref g.colormaps[gfcm], read list, from, to)
+        colorChangeTransformer(ref g.colormaps[gfcm], list, from, to)
     } else {
-        pipeColorTransformer(ref g, gfcm, read list[from].command)
+        pipeColorTransformer(ref g, gfcm, list[from].command)
     }
 }
 
@@ -85,7 +85,7 @@ void colorChangeTransformer(ref Colormap gfcm, read List<ColorTransform> list, n
 void pipeColorTransformer(ref Gt g, nint gfcm, read string command) {
     var tmp = File.createTempPath()
     if tmp is Error(cause) {
-        error(ref g, 1, "can%,t create temporary file: %s", read List<string> { ioErrorText(cause) })
+        error(ref g, 1, "can%,t create temporary file: %s", List<string> { ioErrorText(cause) })
         return
     }
     var tmpFile = tmp ?? ""
@@ -96,38 +96,38 @@ void pipeColorTransformer(ref Gt g, nint gfcm, read string command) {
     }
     var sh = Command("/bin/sh")
     sh.arg("-c")
-    sh.arg(read $"{command}  >{tmpFile}".toString())
-    sh.input(read text)
+    sh.arg($"{command}  >{tmpFile}".toString())
+    sh.input(text)
     var status = sh.status()
     bool ok = true
     match status {
         Ok(Code(code)) => {
             if code != 0 {
-                error(ref g, 1, "color transformation command failed", read List<string>())
+                error(ref g, 1, "color transformation command failed", List<string>())
                 ok = false
             }
         }
         Ok(Signal(_)) => {
-            error(ref g, 1, "color transformation command failed", read List<string>())
+            error(ref g, 1, "color transformation command failed", List<string>())
             ok = false
         }
         Error(cause) => {
-            error(ref g, 1, "can%,t run color transformation command: %s", read List<string> { ioErrorText(cause) })
+            error(ref g, 1, "can%,t run color transformation command: %s", List<string> { ioErrorText(cause) })
             ok = false
         }
     }
     if ok {
         var newCm = None
-        match File.readBytes(read tmpFile) {
-            Ok(data) => newCm = readColormapData(ref g, "<color transformation>", read data)
-            Error(_) => error(ref g, 1, "color transformation command generated no output", read List<string>())
+        match File.readBytes(tmpFile) {
+            Ok(data) => newCm = readColormapData(ref g, "<color transformation>", data)
+            Error(_) => error(ref g, 1, "color transformation command generated no output", List<string>())
         }
         if newCm != None {
             int nc = g.colormaps[newCm].ncol
             if nc < g.colormaps[gfcm].ncol {
-                warning(ref g, 1, "too few colors in color transformation results", read List<string>())
+                warning(ref g, 1, "too few colors in color transformation results", List<string>())
             } else if nc > g.colormaps[gfcm].ncol {
-                warning(ref g, 1, "too many colors in color transformation results", read List<string>())
+                warning(ref g, 1, "too many colors in color transformation results", List<string>())
                 nc = g.colormaps[gfcm].ncol
             }
             for i in 0..(nint)nc {
@@ -136,7 +136,7 @@ void pipeColorTransformer(ref Gt g, nint gfcm, read string command) {
         }
         gifDeleteColormap(ref g, newCm)
     }
-    _ = File.delete(read tmpFile)
+    _ = File.delete(tmpFile)
 }
 
 // ---- crop ----
@@ -194,7 +194,7 @@ Crop combineCrop(read Crop srccrop, read Image gfi) {
 
 void cropImage(ref Gt g, nint gfi, ref Frame fr) {
     var crop = g.crops[fr.crop]
-    var c = combineCrop(read crop, read g.images[gfi])
+    var c = combineCrop(crop, g.images[gfi])
     fr.leftOffset = crop.leftOffset
     fr.topOffset = crop.topOffset
     if c.w > 0 && c.h > 0 && g.images[gfi].hasImg {
@@ -279,7 +279,7 @@ List<byte> turnedPixels(read Image im, int rotation) {
 void rotateImage(ref Gt g, nint gfi, ref Frame fr, int rotation) {
     nint width = (nint)g.images[gfi].width
     nint height = (nint)g.images[gfi].height
-    var newData = turnedPixels(read g.images[gfi], rotation)
+    var newData = turnedPixels(g.images[gfi], rotation)
     int sw = (int)g.streams[fr.stream].screenWidth
     int sh = (int)g.streams[fr.stream].screenHeight
     int ntop = 0

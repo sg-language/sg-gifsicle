@@ -175,18 +175,18 @@ bool unoptimizeFrames(ref Gt g, nint gfs, ref List<ushort> screen, bool commit) 
         var shown = List<ushort>()
         if previous {
             shown = screen.clone()
-            putImageInScreen(read g.streams[gfs], read g.images[gfi], ref shown)
+            putImageInScreen(g.streams[gfs], g.images[gfi], ref shown)
         } else {
-            putImageInScreen(read g.streams[gfs], read g.images[gfi], ref screen)
+            putImageInScreen(g.streams[gfs], g.images[gfi], ref screen)
         }
 
         // transparency is represented by a color unused in the frame
         bool hasTransparent = false
         int unused = 0
         if previous {
-            unused = firstUnusedColor(read shown, ref hasTransparent)
+            unused = firstUnusedColor(shown, ref hasTransparent)
         } else {
-            unused = firstUnusedColor(read screen, ref hasTransparent)
+            unused = firstUnusedColor(screen, ref hasTransparent)
         }
         if i == 0 {
             frame0Unused = unused
@@ -198,7 +198,7 @@ bool unoptimizeFrames(ref Gt g, nint gfs, ref List<ushort> screen, bool commit) 
             unused = -1
         } else if unused < 0 {
             if disposal == GifDisposalBackground {
-                putBackgroundInScreen(read g.streams[gfs], read g.images[gfi], ref screen)
+                putBackgroundInScreen(g.streams[gfs], g.images[gfi], ref screen)
             }
             return false
         }
@@ -206,13 +206,13 @@ bool unoptimizeFrames(ref Gt g, nint gfs, ref List<ushort> screen, bool commit) 
         var newData = List<byte>()
         if commit {
             if previous {
-                newData = unoptimizedData(read shown, unused)
+                newData = unoptimizedData(shown, unused)
             } else {
-                newData = unoptimizedData(read screen, unused)
+                newData = unoptimizedData(screen, unused)
             }
         }
         if disposal == GifDisposalBackground {
-            putBackgroundInScreen(read g.streams[gfs], read g.images[gfi], ref screen)
+            putBackgroundInScreen(g.streams[gfs], g.images[gfi], ref screen)
         }
 
         if commit {
@@ -278,7 +278,7 @@ bool gifFullUnoptimize(ref Gt g, nint gfs, int flags) {
             // i - 1 gets disposal ASIS; otherwise, disposal BACKGROUND.
             for i in 0..n {
                 nint gfi = g.streams[gfs].images[i]
-                if i == n - 1 || noMoreTransparency(read g.images[g.streams[gfs].images[i + 1]], read g.images[gfi]) {
+                if i == n - 1 || noMoreTransparency(g.images[g.streams[gfs].images[i + 1]], g.images[gfi]) {
                     g.images[gfi].disposal = (byte)GifDisposalNone
                 } else {
                     g.images[gfi].disposal = (byte)GifDisposalBackground
